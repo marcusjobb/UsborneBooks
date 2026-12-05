@@ -44,13 +44,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Morse Coder, sida 1 — Usborne Computer Spy Games](./img/Usborne-Computer_SpyGames16.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -263,82 +256,6 @@ public class MorseCoder {
                 System.out.println("NO. THE ANSWER IS : " + letter);
         }
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strconv"
-	"strings"
-	"time"
-)
-
-var morse = []string{
-	".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
-	"-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
-	"..-", "...-", ".--", "-..-", "-.--", "--..",
-}
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-
-	fmt.Println("MORSE TESTER")
-	fmt.Print("\nWHAT LEVEL? (1=FAST, 5=SLOW): ")
-	line, err := reader.ReadString('\n')
-	if err != nil {
-		return
-	}
-	level, convErr := strconv.Atoi(strings.TrimSpace(line))
-	if convErr != nil {
-		level = 3
-	}
-	speed := time.Duration(level*150) * time.Millisecond
-
-	for {
-		fmt.Println("\nGET READY")
-		time.Sleep(500 * time.Millisecond)
-
-		letter := byte('A' + rand.Intn(26))
-		code := morse[letter-'A']
-
-		fmt.Print("Flashing: ")
-		for _, c := range code {
-			fmt.Print("*")
-			if c == '.' {
-				time.Sleep(speed)
-			} else {
-				time.Sleep(speed * 3)
-			}
-			fmt.Print("\b \b")
-			time.Sleep(speed)
-		}
-		fmt.Println()
-
-		fmt.Print("\nType in your answer: ")
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return
-		}
-		answer := strings.ToUpper(strings.TrimSpace(line))
-
-		if answer == string(letter) {
-			fmt.Println("CORRECT")
-		} else {
-			fmt.Printf("NO. THE ANSWER IS : %c\n", letter)
-		}
-	}
 }
 ```
 
