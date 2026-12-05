@@ -56,14 +56,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Robot Invaders, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames14.png)
-![Robot Invaders, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames15.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -225,54 +217,6 @@ public class RobotInvaders {
 
         System.out.println("You scored " + score + " / 25");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	fmt.Println("Robot Invaders")
-
-	rand.Seed(time.Now().UnixNano())
-	score := 0
-
-	for turn := 0; turn < 25; turn++ {
-		time.Sleep(time.Duration(rand.Intn(300)+200) * time.Millisecond)
-		x := rand.Intn(20)
-		y := rand.Intn(15)
-		robotSymbol := string(rune(rand.Intn(53) + 33))
-
-		fmt.Print("\033[H\033[J") // Clear screen
-		for i := 0; i < y; i++ {
-			fmt.Println()
-		}
-		fmt.Printf("%*s\n", x+1, robotSymbol)
-
-		var input string
-		fmt.Print("Type the character: ")
-		fmt.Scanln(&input)
-
-		if input == robotSymbol {
-			fmt.Println("A hit!")
-			score++
-		} else {
-			fmt.Println("Missed")
-		}
-	}
-
-	fmt.Printf("You scored %d / 25\n", score)
 }
 ```
 
