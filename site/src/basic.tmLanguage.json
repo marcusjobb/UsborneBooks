@@ -1,0 +1,50 @@
+{
+  "name": "basic",
+  "displayName": "BASIC (1980s home computers)",
+  "scopeName": "source.basic",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#linenumber" },
+    { "include": "#string" },
+    { "include": "#keyword" },
+    { "include": "#function" },
+    { "include": "#number" },
+    { "include": "#variable" },
+    { "include": "#operator" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.rem.basic",
+      "match": "(?i)\\bREM\\b.*$"
+    },
+    "linenumber": {
+      "name": "constant.numeric.line-number.basic",
+      "match": "^\\s*\\d+"
+    },
+    "string": {
+      "name": "string.quoted.double.basic",
+      "begin": "\"",
+      "end": "\"|$"
+    },
+    "keyword": {
+      "name": "keyword.control.basic",
+      "match": "(?i)\\b(LET|PRINT|INPUT|IF|THEN|ELSE|GOTO|GO\\s+TO|GOSUB|GO\\s+SUB|RETURN|FOR|TO|STEP|NEXT|DIM|DATA|READ|RESTORE|STOP|END|CLS|RANDOMIZE|RANDOMISE|ON|AND|OR|NOT|PAUSE|POKE|PLOT|DRAW|BEEP|BORDER|PAPER|INK|AT|TAB)\\b"
+    },
+    "function": {
+      "name": "support.function.basic",
+      "match": "(?i)\\b(RND|INT|ABS|SGN|SQR|SIN|COS|TAN|ATN|LOG|EXP|LEN|VAL|CHR\\$|STR\\$|LEFT\\$|RIGHT\\$|MID\\$|ASC|CODE|INKEY\\$|PEEK|USR|PI)(?=\\W|$)"
+    },
+    "number": {
+      "name": "constant.numeric.basic",
+      "match": "\\b\\d+(\\.\\d+)?\\b|\\.\\d+\\b"
+    },
+    "variable": {
+      "name": "variable.other.basic",
+      "match": "\\b[A-Za-z][A-Za-z0-9]*\\$?"
+    },
+    "operator": {
+      "name": "keyword.operator.basic",
+      "match": "<=|>=|<>|[-+*/^=<>]"
+    }
+  }
+}

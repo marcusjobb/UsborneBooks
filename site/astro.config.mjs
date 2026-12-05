@@ -4,6 +4,7 @@ import expressiveCode from 'astro-expressive-code';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import remarkDocLinks from './src/plugins/doc-links.mjs';
 
 const base = '/UsborneBooks';
@@ -33,6 +34,10 @@ export default defineConfig({
     expressiveCode({
       themes: ['github-dark', 'github-light'],
       defaultProps: { wrap: false },
+      shiki: {
+        // Shiki har ingen BASIC, så vi har en egen enkel grammatik för 80-talets hemdatorer
+        langs: [JSON.parse(fs.readFileSync(new URL('./src/basic.tmLanguage.json', import.meta.url), 'utf-8'))],
+      },
     }),
     sitemap(),
   ],
