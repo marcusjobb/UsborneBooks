@@ -947,6 +947,7 @@ int main() {
 - **Objective**: Lure the enemy ship into an iceberg without hitting one yourself.
 - **Gameplay**: You move one square north, south, east or west. Then the enemy steers one square straight towards you, diagonals included. It never steers around icebergs.
 - **Win Condition**: The enemy hits an iceberg.
+- **Story vs. program**: The story says the enemy can only detect you when you stop moving. The original program never did that: the enemy steers towards you every turn, even if you type an invalid direction and stay put. The conversions follow the program, not the story.
 
 ## Challenges
 
