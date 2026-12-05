@@ -21,6 +21,7 @@ The map shows you the places you can go to: Airport, Bus Stop, Bridge, Canal, Ch
 
 ### Words you can use
 
+- **TIME** — Tells you what time it is.
 - **MOVE** — Asks you where to. You can go anywhere marked on the map.
 - **SAY** — The password.
 - **EXAMINE** — Anything. (Examine the key to get the number.)
@@ -30,30 +31,37 @@ The map shows you the places you can go to: Airport, Bus Stop, Bridge, Canal, Ch
 - **WAIT** — For any length of time.
 - **LEAVE** — A message.
 - **SEARCH** — Anywhere (to find the key).
-- **TIME** — Tells you what time it is.
 - **HELP** — Reminds you of time and place of meeting.
 
-You can also use any of the place names in capital letters on the map. You might need to make a note of the password and locker number (in code of course).
+You can also use any of the names in capital letters on the map. You might need to make a note of the password and locker number (in code of course).
 
 ## Pseudocode
 
 ```plaintext
-SET random start time, last-flight time, contact-collection time
-SET random locations for: message, key, enemy agent, contact pickup point
-SET random password and random locker number
-SET player at the Airport
+SET start hour (9 or 10), last-flight hour (15 or 16), contact hour (1 or 2 hours after start)
+SET random places for: message, key, contact (one of the first 18 places, never Gardens or Castle)
+SET random password and random locker number (100 to 999)
+PLACE the player at the Airport, the enemy agent at the Hotel
+SHOW the briefing and the last-flight time
 
 LOOP forever
-    IF message-left conditions are met AND contact's hour has arrived THEN contact is now waiting
-    IF player is at the meeting place within 15 minutes of the meeting time THEN contact is present
-    IF player is back at Airport, before the last flight, and the password exchange succeeded THEN WIN
-    DISPLAY current location and any message
-    IF stayed with enemy 3 turns running (bad luck) THEN "ENEMY AGENT SEES YOU!" and skip this turn
-    IF stayed with enemy 4 turns running THEN CAPTURED - lose
+    SHOW the screen: last message, where you are
+    IF the enemy agent is here THEN say so and count one more turn together ELSE reset the count
+    IF the message is here and not yet read THEN say so
+    IF a note was left AND the contact's hour has arrived
+       AND the place matches the note AND now is within 15 minutes after the note's time
+       THEN "CONTACT IS HERE"
+    IF at the Airport, before the last flight, and the password was said to the contact THEN WIN
     READ a command word
-    DISPATCH to MOVE / SAY / EXAMINE / READ / OPEN / FOLLOW / WAIT / LEAVE / SEARCH / TIME / HELP
-    ADVANCE the clock by however long that action took
+    IF 3 turns with the enemy AND a 1-in-10 roll above 3 AND the word is not MOVE
+       THEN "ENEMY AGENT SEES YOU!" and skip this turn
+    IF 4 turns with the enemy THEN CAPTURED - lose
+    RUN the command: MOVE / SAY / EXAMINE / READ / OPEN / FOLLOW / WAIT / LEAVE / SEARCH / TIME / HELP
+       (anything else gives PARDON?)
+    ADVANCE the clock by the minutes the command took
+    IF a note was left and the contact's hour has arrived THEN the contact is now waiting
     IF the last flight's hour has arrived THEN TOO LATE - lose
+    IF a roll is 10 THEN the enemy agent goes back to the Hotel
 END LOOP
 ```
 
@@ -61,21 +69,22 @@ END LOOP
 
 ```mermaid
 flowchart TD
-    Start --> Init[Randomize times, locations, password, locker number]
-    Init --> Loop[Show location and any message]
-    Loop --> ContactCheck{Contact present here and now?}
+    Start --> Init[Randomize times, places, password, locker number]
+    Init --> Brief[Show briefing and last flight]
+    Brief --> Loop[Show location, message, enemy agent]
+    Loop --> ContactCheck{Note left, contact waiting,<br/>right place and time?}
     ContactCheck -->|Yes| ShowContact["Print: CONTACT IS HERE"]
     ContactCheck -->|No| WinCheck
-    ShowContact --> WinCheck{At Airport, in time, rendezvous done?}
+    ShowContact --> WinCheck{At Airport, before last flight,<br/>password said?}
     WinCheck -->|Yes| Win[Mission success, show spy rating]
-    WinCheck -->|No| EnemyCheck{With enemy too many turns?}
-    EnemyCheck -->|Captured| Lose1["Print: YOU ARE CAPTURED!"]
-    EnemyCheck -->|Spotted| Skip[Skip this turn]
+    WinCheck -->|No| ReadCmd[Read a command word]
+    ReadCmd --> EnemyCheck{Enemy agent with you<br/>3 or 4 turns?}
+    EnemyCheck -->|"4 turns"| Lose1["Print: YOU ARE CAPTURED!"]
+    EnemyCheck -->|"3 turns, spotted"| Skip["Print: ENEMY AGENT SEES YOU!"]
     Skip --> Loop
-    EnemyCheck -->|No| ReadCmd[Read a command word]
-    ReadCmd --> Dispatch[Run the matching action]
+    EnemyCheck -->|No| Dispatch[Run the matching command]
     Dispatch --> Clock[Advance the clock]
-    Clock --> TimeCheck{Missed the last flight?}
+    Clock --> TimeCheck{Last flight's hour reached?}
     TimeCheck -->|Yes| Lose2["Print: TOO LATE"]
     TimeCheck -->|No| Loop
 ```
@@ -84,6 +93,7 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 DEF FNA(X)=INT(RND(1)*X)+1
@@ -93,7 +103,7 @@ flowchart TD
 50 LET S$=""
 60 LET B$=""
 70 CLS:PRINT:PRINT "RENDEZVOUS"
-80 PRINT "==========="
+80 PRINT "=========="
 90 LET NM=NM+1
 100 PRINT:PRINT
 110 PRINT B$:PRINT
@@ -173,7 +183,7 @@ flowchart TD
 850 PRINT S$;" AT ";U
 860 GOSUB 1300:RETURN
 870 LET DT=0:LET B$="PARDON?":RETURN
-880 PRINT "TOO LATE":STOP
+880 PRINT "TOO LATE ":STOP
 890 PRINT:PRINT "WELL DONE. YOUR MISSION WAS A SUCCESS!"
 900 LET TL=(FH-H)*60-M
 910 LET S=INT((20/NM+TL/120)*50)
@@ -217,7 +227,7 @@ flowchart TD
 1290 PRINT "AT ";CH;".00"
 1300 PRINT "LAST FLIGHT LEAVES"
 1310 PRINT "AT ";FH;".00"
-1320 PRINT:PRINT "PRESS RETURN TO CONTINUE"
+1320 PRINT:PRINT"PRESS RETURN TO CONTINUE"
 1330 INPUT Q$:RETURN
 ```
 
@@ -225,132 +235,239 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
-using System;
+using System.Globalization;
 
 class Rendezvous
 {
-    static Random rnd = new Random();
-    static string[] locations = { "", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
-        "PARK", "CAFE", "BANK", "CINEMA", "HOTEL", "CASINO", "TOWN SQUARE", "POST OFFICE",
-        "POLICE STATION", "FAIRGROUND", "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE" };
-    static string[] verbs = { "", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP" };
-    static string[] passwords = { "CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO" };
+    static readonly Random Rnd = new();
 
-    static int p, x, y, ep, u, nm, ne, mp, kp, cp, nl, h, m, fh, ch, dt;
-    static double uVal = 0, t1;
-    static int[] f = new int[8];
-    static string s = "", b = "", password;
+    static readonly string[] Places =
+    {
+        "", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
+        "PARK", "CAFE", "BANK", "CINEMA", "HOTEL",
+        "CASINO", "TOWN SQUARE", "POST OFFICE", "POLICE STATION", "FAIRGROUND",
+        "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE",
+    };
 
-    static int Fna(int n) => rnd.Next(n) + 1;
+    static readonly string[] Verbs =
+    {
+        "", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP",
+    };
+
+    static readonly string[] Passwords = { "CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO" };
+
+    // The same variables as the BASIC program
+    static int p, x, y, ep, ne, nm, h, m, dt, fh, ch, mp, kp, cp, nl;
+    static double u, t1;
+    static string meetPlace = "", message = "", password = "";
+    static readonly int[] f = new int[8]; // F(1) to F(7): flags for the mission
+
+    static int Fna(int n) => Rnd.Next(n) + 1;
 
     static void Main()
     {
-        p = 1; y = 0; x = 1; ep = 10;
+        SetUp();
+        p = 1; y = 0; x = 1; ep = 10; // You start at the airport, the enemy at the hotel
         u = 0; nm = 0;
-        h = Fna(2) + 8; m = 0;
-        fh = Fna(2) + 14;
-        ch = Fna(2) + h;
-        ne = 0;
-        mp = Fna(18); kp = Fna(18);
-        ep = Fna(18); cp = Fna(18);
-        password = passwords[rnd.Next(passwords.Length)];
-        nl = Fna(900) + 99;
-
-        Console.WriteLine("RENDEZVOUS");
-        Console.WriteLine("===========\n");
-        Console.WriteLine($"COLLECT MESSAGE FROM THE {locations[mp]}");
-        Console.WriteLine($"CONTACT WILL COLLECT FROM THE {locations[cp]}");
-        Console.WriteLine($"AT {ch}.00");
-        Console.WriteLine($"LAST FLIGHT LEAVES AT {fh}.00");
-        Console.Write("\nPRESS RETURN TO CONTINUE");
-        Console.ReadLine();
 
         while (true)
         {
-            Console.WriteLine("\nRENDEZVOUS");
-            Console.WriteLine("===========");
+            Console.Write("\x1b[2J\x1b[H"); // CLS
+            Console.WriteLine();
+            Console.WriteLine("RENDEZVOUS");
+            Console.WriteLine("==========");
             nm++;
             Console.WriteLine();
-            Console.WriteLine(b);
-            b = "";
-            Console.WriteLine($"\nYOU ARE AT THE {locations[p]}");
+            Console.WriteLine();
+            Console.WriteLine(message);
+            Console.WriteLine();
+            Console.WriteLine();
+            Console.WriteLine($"YOU ARE AT THE {Places[p]}");
 
             if (ep == p) { Console.WriteLine("ENEMY AGENT IS HERE"); ne++; }
-            else ne = 0;
-
+            if (ep != p) ne = 0;
             if (p == mp && f[1] == 0) Console.WriteLine("MESSAGE FOR YOU HERE");
 
             f[3] = 0;
             t1 = h + m / 100.0;
-            if (f[4] == 1 && locations[p] == s && u <= t1 && u + 0.15 > t1)
+            if (f[4] == 1 && Places[p] == meetPlace && u <= t1 && u + 0.15 > t1)
             {
                 Console.WriteLine("CONTACT IS HERE");
                 f[3] = 1;
             }
 
-            if (p == 1 && h < fh && f[7] == 1) { Win(); return; }
+            if (p == 1 && h < fh && f[7] == 1) { Success(); return; }
 
-            Console.Write("\nWHAT NEXT: ");
-            string input = Console.ReadLine()?.Trim().ToUpper();
-            if (input == null) return;
+            Console.WriteLine();
+            Console.WriteLine();
+            Console.WriteLine("WHAT NEXT");
+            message = "";
+            string command = AskText();
 
             int v = 0;
             for (int i = 1; i <= 11; i++)
-                if (input == verbs[i]) v = i;
+                if (command == Verbs[i]) v = i;
             if (v == 0) v = 12;
 
-            if (ne == 3 && Fna(10) > 3 && v != 1) { b = "ENEMY AGENT SEES YOU!"; continue; }
+            if (ne == 3 && Fna(10) > 3 && v != 1) { message = "ENEMY AGENT SEES YOU!"; continue; }
             if (ne == 4) { Console.WriteLine("YOU ARE CAPTURED!"); return; }
 
-            bool quit = Dispatch(v);
-            if (quit) return;
+            switch (v)
+            {
+                case 1: Move(); break;
+                case 2: Say(); break;
+                case 3: Examine(); break;
+                case 4: ReadMessage(); break;
+                case 5: OpenLocker(); break;
+                case 6: Follow(); break;
+                case 7: Wait(); break;
+                case 8: Leave(); break;
+                case 9: Search(); break;
+                case 10: Time(); break;
+                case 11: Help(); break;
+                default: dt = 0; message = "PARDON?"; break;
+            }
 
             m += dt;
             if (m > 59) { m -= 60; h++; }
             if (f[2] == 1 && h >= ch) f[4] = 1;
-            if (h == fh) { Console.WriteLine("TOO LATE"); return; }
+            if (h == fh) { Console.WriteLine("TOO LATE "); return; }
             if (Fna(10) > 9) ep = 10;
         }
     }
 
-    static bool Dispatch(int v)
+    static void Move()
     {
-        switch (v)
+        int np = 0;
+        while (np == 0)
         {
-            case 1: return Move();
-            case 2: return Say();
-            case 3: return Examine();
-            case 4: return Read();
-            case 5: return Open();
-            case 6: return Follow();
-            case 7: return Wait();
-            case 8: return Leave();
-            case 9: return Search();
-            case 10: return Time();
-            case 11: return Help();
-            default: dt = 0; b = "PARDON?"; return false;
-        }
-    }
-
-    static bool Move()
-    {
-        while (true)
-        {
-            Console.Write("\nWHERE TO: ");
-            string n = Console.ReadLine()?.Trim().ToUpper();
-            if (n == null) return true;
-            int np = 0;
+            Console.WriteLine();
+            Console.WriteLine("WHERE TO");
+            string place = AskText();
             for (int i = 1; i <= 20; i++)
-                if (n == locations[i]) np = i;
-            if (np == 0) continue;
-            Travel(np);
-            p = np;
-            return false;
+                if (place == Places[i]) np = i;
         }
+        Travel(np);
+        p = np;
     }
 
+    static void Say()
+    {
+        dt = 5;
+        Console.WriteLine();
+        Console.WriteLine("SAY WHAT");
+        string words = AskText();
+        if (ep == p) { message = "YOU ATTRACTED THE ENEMY AGENT!"; return; }
+        if (f[3] == 0) { message = "NOBODY HEARS YOU"; return; }
+        if (words != password) { message = "CONTACT IGNORES YOU!"; return; }
+        if (f[6] == 1) message = "YOU MADE CONTACT - HE TAKES THE CASE!";
+        f[7] = 1;
+    }
+
+    static void Examine()
+    {
+        dt = 5;
+        Console.WriteLine();
+        Console.WriteLine("WHAT DO YOU WANT TO EXAMINE");
+        string thing = AskText();
+        if (thing == "CASE") { message = "TOP SECRET!"; return; }
+        if (thing == "KEY") { message = $"A NUMBER - {nl}"; return; }
+        message = "NOTHING SPECIAL!";
+    }
+
+    // Like the book, READ does not set the time it takes: the last one is used again
+    static void ReadMessage()
+    {
+        if (p != mp || f[1] == 1) { message = "NOTHING TO READ!"; return; }
+        message = $"A WORD - '{password}'";
+        f[1] = 1;
+    }
+
+    static void OpenLocker()
+    {
+        dt = 5;
+        if (p != 16) { message = "NOTHING TO OPEN"; return; }
+        if (f[5] == 0) { message = "YOU HAVE NO KEY"; return; }
+        Console.WriteLine();
+        Console.WriteLine("WHAT NUMBER LOCKER");
+        double number = AskNumber();
+        if (nl != number) { message = "THE KEY DOES NOT FIT"; return; }
+        message = "LOCKER IS OPEN - YOU HAVE THE CASE!";
+        f[6] = 1;
+    }
+
+    static void Follow()
+    {
+        dt = 5;
+        if (ep != p) { message = "FOLLOW WHO?"; return; }
+        int np = Fna(20);
+        Travel(np);
+        p = np;
+        if (Fna(10) > 8) p = kp; // He leads you to the key
+        if (Fna(10) > 7) { message = "YOU LOST HIM AFTER A WHILE!"; return; }
+        ep = p;
+        message = "YOU KEPT HIM IN SIGHT";
+    }
+
+    static void Wait()
+    {
+        Console.WriteLine();
+        Console.WriteLine("HOW MANY MINUTES");
+        dt = AskWholeNumber();
+    }
+
+    static void Leave()
+    {
+        Console.WriteLine();
+        Console.WriteLine("WHERE DO YOU WANT TO MEET");
+        meetPlace = AskText();
+        Console.WriteLine();
+        Console.WriteLine("WHAT TIME (HH.MM)");
+        u = AskNumber();
+        if (p == cp && t1 < u && h < ch) f[2] = 1;
+        dt = 5;
+    }
+
+    static void Search()
+    {
+        message = "NOTHING HERE";
+        dt = 10;
+        if (p == kp) { message = "YOU FOUND A KEY"; f[5] = 1; }
+    }
+
+    static void Time()
+    {
+        dt = 0;
+        message = $"TIME IS NOW {h}.{m}";
+    }
+
+    static void Help()
+    {
+        dt = 5;
+        if (u != 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("MEETING PLACE IS");
+            Console.WriteLine($"{meetPlace} AT {Basic(u)}");
+        }
+        LastFlight();
+    }
+
+    static void Success()
+    {
+        Console.WriteLine();
+        Console.WriteLine("WELL DONE. YOUR MISSION WAS A SUCCESS!");
+        int timeLeft = (fh - h) * 60 - m;
+        int rating = (int)Math.Floor((20.0 / nm + timeLeft / 120.0) * 50);
+        Console.WriteLine();
+        Console.WriteLine("YOUR SPY RATING");
+        Console.WriteLine($"IS {rating}");
+    }
+
+    // Distance on the 5 x 4 map decides how many minutes a journey takes
     static void Travel(int np)
     {
         int ny = (np - 1) / 5;
@@ -361,125 +478,637 @@ class Rendezvous
         dt = (int)(5 * d);
     }
 
-    static bool Say()
+    static void SetUp()
     {
-        dt = 5;
-        Console.Write("\nSAY WHAT: ");
-        string q = Console.ReadLine()?.Trim().ToUpper();
-        if (q == null) return true;
-        if (ep == p) { b = "YOU ATTRACTED THE ENEMY AGENT!"; return false; }
-        if (f[3] == 0) { b = "NOBODY HEARS YOU"; return false; }
-        if (q != password) { b = "CONTACT IGNORES YOU!"; return false; }
-        if (f[6] == 1) b = "YOU MADE CONTACT - HE TAKES THE CASE!";
-        f[7] = 1;
-        return false;
+        h = Fna(2) + 8; m = 0;
+        fh = Fna(2) + 14;
+        ch = Fna(2) + h;
+        Console.Write("\x1b[2J\x1b[H");
+        Console.WriteLine();
+        Console.WriteLine();
+        ne = 0;
+        mp = Fna(18); kp = Fna(18);
+        ep = Fna(18); cp = Fna(18);
+        password = Passwords[Fna(6) - 1];
+        nl = Fna(900) + 99;
+        Console.WriteLine("RENDEZVOUS");
+        Console.WriteLine("==========");
+        Console.WriteLine();
+        Console.WriteLine("COLLECT MESSAGE FROM");
+        Console.WriteLine($"THE {Places[mp]}");
+        Console.WriteLine("CONTACT WILL COLLECT");
+        Console.WriteLine($"FROM THE {Places[cp]}");
+        Console.WriteLine($"AT {ch}.00");
+        LastFlight();
     }
 
-    static bool Examine()
+    static void LastFlight()
     {
-        dt = 5;
-        Console.Write("\nWHAT DO YOU WANT TO EXAMINE: ");
-        string q = Console.ReadLine()?.Trim().ToUpper();
-        if (q == null) return true;
-        if (q == "CASE") { b = "TOP SECRET!"; return false; }
-        if (q == "KEY") { b = $"A NUMBER - {nl}"; return false; }
-        b = "NOTHING SPECIAL!";
-        return false;
+        Console.WriteLine("LAST FLIGHT LEAVES");
+        Console.WriteLine($"AT {fh}.00");
+        Console.WriteLine();
+        Console.WriteLine("PRESS RETURN TO CONTINUE");
+        AskText();
     }
 
-    static bool Read()
+    // INPUT: when the input runs out, the game ends quietly
+    static string AskText()
     {
-        if (p != mp || f[1] == 1) { b = "NOTHING TO READ!"; return false; }
-        b = $"A WORD - '{password}'";
-        f[1] = 1;
-        return false;
+        Console.Write("? ");
+        string? line = Console.ReadLine();
+        if (line is null) Environment.Exit(0);
+        return line.Trim().ToUpperInvariant();
     }
 
-    static bool Open()
+    static double AskNumber()
     {
-        dt = 5;
-        if (p != 16) { b = "NOTHING TO OPEN"; return false; }
-        if (f[5] == 0) { b = "YOU HAVE NO KEY"; return false; }
-        Console.Write("\nWHAT NUMBER LOCKER: ");
-        string input = Console.ReadLine();
-        if (input == null) return true;
-        if (!int.TryParse(input.Trim(), out int yn) || yn != nl) { b = "THE KEY DOES NOT FIT"; return false; }
-        b = "LOCKER IS OPEN - YOU HAVE THE CASE!";
-        f[6] = 1;
-        return false;
-    }
-
-    static bool Follow()
-    {
-        dt = 5;
-        if (ep != p) { b = "FOLLOW WHO?"; return false; }
-        int np = Fna(20);
-        Travel(np);
-        p = np;
-        if (Fna(10) > 8) p = kp;
-        if (Fna(10) > 7) { b = "YOU LOST HIM AFTER A WHILE!"; return false; }
-        ep = p;
-        b = "YOU KEPT HIM IN SIGHT";
-        return false;
-    }
-
-    static bool Wait()
-    {
-        Console.Write("\nHOW MANY MINUTES: ");
-        string input = Console.ReadLine();
-        if (input == null) return true;
-        if (!int.TryParse(input.Trim(), out dt)) dt = 0;
-        return false;
-    }
-
-    static bool Leave()
-    {
-        Console.Write("\nWHERE DO YOU WANT TO MEET: ");
-        s = Console.ReadLine()?.Trim().ToUpper();
-        if (s == null) return true;
-        Console.Write("\nWHAT TIME (HH.MM): ");
-        string input = Console.ReadLine();
-        if (input == null) return true;
-        double.TryParse(input.Trim(), out uVal);
-        if (p == cp && t1 < uVal && h < ch) f[2] = 1;
-        u = (int)uVal;
-        dt = 5;
-        return false;
-    }
-
-    static bool Search()
-    {
-        b = "NOTHING HERE"; dt = 10;
-        if (p == kp) { b = "YOU FOUND A KEY"; f[5] = 1; }
-        return false;
-    }
-
-    static bool Time()
-    {
-        dt = 0;
-        b = $"TIME IS NOW {h}.{m:D2}";
-        return false;
-    }
-
-    static bool Help()
-    {
-        dt = 5;
-        if (uVal != 0)
+        while (true)
         {
-            Console.WriteLine("\nMEETING PLACE IS");
-            Console.WriteLine($"{s} AT {uVal}");
+            string text = AskText();
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+                && double.IsFinite(number))
+                return number;
+            Console.WriteLine("? REDO FROM START");
         }
-        Console.WriteLine($"LAST FLIGHT LEAVES AT {fh}.00");
-        return false;
     }
 
-    static void Win()
+    static int AskWholeNumber()
     {
-        Console.WriteLine("\nWELL DONE. YOUR MISSION WAS A SUCCESS!");
-        int tl = (fh - h) * 60 - m;
-        int score = (int)((20.0 / nm + tl / 120.0) * 50);
-        Console.WriteLine($"\nYOUR SPY RATING IS {score}");
+        while (true)
+        {
+            string text = AskText();
+            if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
+                return number;
+            Console.WriteLine("? REDO FROM START");
+        }
     }
+
+    // Prints a number the way BASIC does: 12.3, not 12.30 or 12.0
+    static string Basic(double n) => n.ToString("0.##########", CultureInfo.InvariantCulture);
+}
+```
+
+</details>
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same mission, rebuilt with one class per file. `Mission` holds the secrets, `Clock` keeps the time, `City` knows the map, `Commands` has one method per word you can type, and `RendezvousGame` runs the loop. The input hides behind `IPlayerInput`, so the game never has to know about the keyboard. It is longer than the straight conversion. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same mission.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same mission: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new RendezvousGame(new ConsoleInput(), random);
+game.Run();
+```
+
+#### RendezvousGame.cs
+
+```csharp
+// The game loop: show where you are, take an order, let the clock run.
+public class RendezvousGame
+{
+    private readonly IPlayerInput input;
+    private readonly Random random;
+    private readonly Clock clock;
+    private readonly Mission mission;
+    private readonly Spy spy = new();
+    private readonly EnemyAgent enemy = new();
+    private readonly Commands commands;
+    private int turns;
+
+    public RendezvousGame(IPlayerInput input, Random random)
+    {
+        this.input = input;
+        this.random = random;
+        clock = new Clock(random.Next(1, 3) + 8);
+        mission = new Mission(random, clock.Hour);
+        commands = new Commands(mission, spy, enemy, clock, input, random);
+    }
+
+    public GameOutcome Run()
+    {
+        if (!Briefing()) return GameOutcome.NoMoreInput;
+
+        while (true)
+        {
+            ShowScene();
+
+            if (spy.Place == City.Airport && clock.Hour < mission.LastFlightHour && mission.Contacted)
+            {
+                ShowRating();
+                return GameOutcome.Success;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine();
+            string? order = input.AskText("WHAT NEXT");
+            if (order is null) return GameOutcome.NoMoreInput;
+            commands.Message = "";
+
+            // Hang around the enemy for too long and things go wrong
+            if (enemy.TurnsWithYou == 3 && random.Next(1, 11) > 3 && order != "MOVE")
+            {
+                commands.Message = "ENEMY AGENT SEES YOU!";
+                continue;
+            }
+            if (enemy.TurnsWithYou == 4)
+            {
+                Console.WriteLine("YOU ARE CAPTURED!");
+                return GameOutcome.Captured;
+            }
+
+            int? minutes = commands.Run(order);
+            if (minutes is null) return GameOutcome.NoMoreInput;
+
+            clock.Advance(minutes.Value);
+            if (mission.NoteLeft && clock.Hour >= mission.ContactHour) mission.ContactWaiting = true;
+            if (clock.Hour == mission.LastFlightHour)
+            {
+                Console.WriteLine("TOO LATE ");
+                return GameOutcome.TooLate;
+            }
+            if (random.Next(1, 11) > 9) enemy.GoBackToHotel();
+        }
+    }
+
+    private bool Briefing()
+    {
+        Console.Write("\x1b[2J\x1b[H");
+        Console.WriteLine();
+        Console.WriteLine();
+        Console.WriteLine("RENDEZVOUS");
+        Console.WriteLine("==========");
+        Console.WriteLine();
+        Console.WriteLine("COLLECT MESSAGE FROM");
+        Console.WriteLine($"THE {City.NameOf(mission.MessagePlace)}");
+        Console.WriteLine("CONTACT WILL COLLECT");
+        Console.WriteLine($"FROM THE {City.NameOf(mission.ContactPlace)}");
+        Console.WriteLine($"AT {mission.ContactHour}.00");
+        return commands.ShowLastFlight();
+    }
+
+    private void ShowScene()
+    {
+        Console.Write("\x1b[2J\x1b[H");
+        Console.WriteLine();
+        Console.WriteLine("RENDEZVOUS");
+        Console.WriteLine("==========");
+        turns++;
+        Console.WriteLine();
+        Console.WriteLine();
+        Console.WriteLine(commands.Message);
+        Console.WriteLine();
+        Console.WriteLine();
+        Console.WriteLine($"YOU ARE AT THE {City.NameOf(spy.Place)}");
+
+        if (enemy.Watch(spy.Place)) Console.WriteLine("ENEMY AGENT IS HERE");
+        if (spy.Place == mission.MessagePlace && !mission.MessageRead) Console.WriteLine("MESSAGE FOR YOU HERE");
+
+        mission.ContactHere = mission.ContactWaiting && mission.IsMeetingNow(City.NameOf(spy.Place), clock.Reading);
+        if (mission.ContactHere) Console.WriteLine("CONTACT IS HERE");
+    }
+
+    private void ShowRating()
+    {
+        Console.WriteLine();
+        Console.WriteLine("WELL DONE. YOUR MISSION WAS A SUCCESS!");
+        int minutesLeft = (mission.LastFlightHour - clock.Hour) * 60 - clock.Minute;
+        int rating = (int)Math.Floor((20.0 / turns + minutesLeft / 120.0) * 50);
+        Console.WriteLine();
+        Console.WriteLine("YOUR SPY RATING");
+        Console.WriteLine($"IS {rating}");
+    }
+}
+```
+
+#### Commands.cs
+
+```csharp
+using System.Globalization;
+
+// One method per word you can type. Each returns how many minutes it took,
+// or null when there is no more input.
+public class Commands(Mission mission, Spy spy, EnemyAgent enemy, Clock clock, IPlayerInput input, Random random)
+{
+    private int lastMinutes;
+
+    // What the next screen will show at the top
+    public string Message { get; set; } = "";
+
+    public int? Run(string order)
+    {
+        int? minutes = order switch
+        {
+            "MOVE" => Move(),
+            "SAY" => Say(),
+            "EXAMINE" => Examine(),
+            "READ" => lastMinutes, // Like the book: READ takes as long as the last order did
+            "OPEN" => Open(),
+            "FOLLOW" => Follow(),
+            "WAIT" => input.AskWholeNumber("\nHOW MANY MINUTES"),
+            "LEAVE" => Leave(),
+            "SEARCH" => Search(),
+            "TIME" => Time(),
+            "HELP" => Help(),
+            _ => Pardon(),
+        };
+        if (order == "READ") Read();
+        if (minutes is not null) lastMinutes = minutes.Value;
+        return minutes;
+    }
+
+    public bool ShowLastFlight()
+    {
+        Console.WriteLine("LAST FLIGHT LEAVES");
+        Console.WriteLine($"AT {mission.LastFlightHour}.00");
+        Console.WriteLine();
+        return input.AskText("PRESS RETURN TO CONTINUE") is not null;
+    }
+
+    private int? Move()
+    {
+        int? place = null;
+        while (place is null)
+        {
+            string? name = input.AskText("\nWHERE TO");
+            if (name is null) return null;
+            place = City.Find(name);
+        }
+        return spy.TravelTo(place.Value);
+    }
+
+    private int? Say()
+    {
+        string? words = input.AskText("\nSAY WHAT");
+        if (words is null) return null;
+
+        if (enemy.Place == spy.Place) Message = "YOU ATTRACTED THE ENEMY AGENT!";
+        else if (!mission.ContactHere) Message = "NOBODY HEARS YOU";
+        else if (words != mission.Password) Message = "CONTACT IGNORES YOU!";
+        else
+        {
+            // The book's quirk: the right password is enough, case or no case
+            if (mission.HasCase) Message = "YOU MADE CONTACT - HE TAKES THE CASE!";
+            mission.Contacted = true;
+        }
+        return 5;
+    }
+
+    private int? Examine()
+    {
+        string? thing = input.AskText("\nWHAT DO YOU WANT TO EXAMINE");
+        if (thing is null) return null;
+
+        Message = thing switch
+        {
+            "CASE" => "TOP SECRET!",
+            "KEY" => $"A NUMBER - {mission.LockerNumber}", // Even if you don't have the key
+            _ => "NOTHING SPECIAL!",
+        };
+        return 5;
+    }
+
+    private void Read()
+    {
+        if (spy.Place != mission.MessagePlace || mission.MessageRead)
+        {
+            Message = "NOTHING TO READ!";
+            return;
+        }
+        Message = $"A WORD - '{mission.Password}'";
+        mission.MessageRead = true;
+    }
+
+    private int? Open()
+    {
+        if (spy.Place != City.Station) { Message = "NOTHING TO OPEN"; return 5; }
+        if (!mission.HasKey) { Message = "YOU HAVE NO KEY"; return 5; }
+
+        double? number = input.AskNumber("\nWHAT NUMBER LOCKER");
+        if (number is null) return null;
+
+        if (number.Value != mission.LockerNumber) Message = "THE KEY DOES NOT FIT";
+        else
+        {
+            Message = "LOCKER IS OPEN - YOU HAVE THE CASE!";
+            mission.HasCase = true;
+        }
+        return 5;
+    }
+
+    private int? Follow()
+    {
+        if (enemy.Place != spy.Place) { Message = "FOLLOW WHO?"; return 5; }
+
+        // The trip takes as long as the distance says, not five minutes
+        int minutes = spy.TravelTo(random.Next(1, 21));
+        if (random.Next(1, 11) > 8) spy.Place = mission.KeyPlace; // He leads you to the key
+
+        if (random.Next(1, 11) > 7) Message = "YOU LOST HIM AFTER A WHILE!";
+        else
+        {
+            enemy.Place = spy.Place;
+            Message = "YOU KEPT HIM IN SIGHT";
+        }
+        return minutes;
+    }
+
+    private int? Leave()
+    {
+        string? place = input.AskText("\nWHERE DO YOU WANT TO MEET");
+        if (place is null) return null;
+        double? time = input.AskNumber("\nWHAT TIME (HH.MM)");
+        if (time is null) return null;
+
+        mission.MeetPlace = place;
+        mission.MeetTime = time.Value;
+        // The note only counts if it is left at the right place, for a later time, before the contact comes
+        if (spy.Place == mission.ContactPlace && clock.Reading < time.Value && clock.Hour < mission.ContactHour)
+            mission.NoteLeft = true;
+        return 5;
+    }
+
+    private int? Search()
+    {
+        Message = "NOTHING HERE";
+        if (spy.Place == mission.KeyPlace)
+        {
+            Message = "YOU FOUND A KEY";
+            mission.HasKey = true;
+        }
+        return 10;
+    }
+
+    private int? Time()
+    {
+        Message = $"TIME IS NOW {clock}";
+        return 0;
+    }
+
+    private int? Help()
+    {
+        if (mission.MeetTime != 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("MEETING PLACE IS");
+            Console.WriteLine($"{mission.MeetPlace} AT {mission.MeetTime.ToString("0.##########", CultureInfo.InvariantCulture)}");
+        }
+        return ShowLastFlight() ? 5 : null;
+    }
+
+    private int? Pardon()
+    {
+        Message = "PARDON?";
+        return 0;
+    }
+}
+```
+
+#### City.cs
+
+```csharp
+// The town on the map: 20 places in a grid, five across and four down.
+public static class City
+{
+    public const int Airport = 1;
+    public const int Hotel = 10;
+    public const int Station = 16;
+
+    private static readonly string[] Places =
+    [
+        "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
+        "PARK", "CAFE", "BANK", "CINEMA", "HOTEL",
+        "CASINO", "TOWN SQUARE", "POST OFFICE", "POLICE STATION", "FAIRGROUND",
+        "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE",
+    ];
+
+    public static string NameOf(int place) => Places[place - 1];
+
+    // Returns null if there is no such place
+    public static int? Find(string name)
+    {
+        int index = Array.IndexOf(Places, name);
+        return index < 0 ? null : index + 1;
+    }
+
+    public static MapSpot SpotOf(int place)
+    {
+        int row = (place - 1) / 5;
+        return new MapSpot(place - 5 * row, row);
+    }
+}
+```
+
+#### MapSpot.cs
+
+```csharp
+// A square on the map. Five minutes per square, as the crow flies.
+public readonly record struct MapSpot(int X, int Y)
+{
+    public int MinutesTo(MapSpot other)
+    {
+        int dx = X - other.X, dy = Y - other.Y;
+        return (int)(5 * Math.Sqrt(dx * dx + dy * dy));
+    }
+}
+```
+
+#### Spy.cs
+
+```csharp
+// You. Place is where the game says you are, Spot is where you are on the map.
+// They only differ when an enemy agent leads you to the key (a quirk from the book).
+public class Spy
+{
+    public int Place { get; set; } = City.Airport;
+    private MapSpot spot = City.SpotOf(City.Airport);
+
+    // Returns how many minutes the journey took
+    public int TravelTo(int place)
+    {
+        MapSpot target = City.SpotOf(place);
+        int minutes = spot.MinutesTo(target);
+        spot = target;
+        Place = place;
+        return minutes;
+    }
+}
+```
+
+#### EnemyAgent.cs
+
+```csharp
+// The enemy agent starts at the hotel, their HQ, and sometimes goes back there.
+public class EnemyAgent
+{
+    public int Place { get; set; } = City.Hotel;
+
+    // How many turns in a row you have been in the same place as the agent
+    public int TurnsWithYou { get; private set; }
+
+    // Returns true if the agent is where you are
+    public bool Watch(int spyPlace)
+    {
+        TurnsWithYou = Place == spyPlace ? TurnsWithYou + 1 : 0;
+        return Place == spyPlace;
+    }
+
+    public void GoBackToHotel() => Place = City.Hotel;
+}
+```
+
+#### Clock.cs
+
+```csharp
+// The time of day, in whole hours and minutes.
+public class Clock(int startHour)
+{
+    public int Hour { get; private set; } = startHour;
+    public int Minute { get; private set; }
+
+    // 10.25 means 25 past 10, the same way you type a meeting time
+    public double Reading => Hour + Minute / 100.0;
+
+    public void Advance(int minutes)
+    {
+        // Like the book, this only wraps once: a long WAIT can give 10.95
+        Minute += minutes;
+        if (Minute > 59)
+        {
+            Minute -= 60;
+            Hour++;
+        }
+    }
+
+    // Like the book: 10.5 means 10.05
+    public override string ToString() => $"{Hour}.{Minute}";
+}
+```
+
+#### Mission.cs
+
+```csharp
+// The secrets of this mission, and how far you have come.
+public class Mission
+{
+    private static readonly string[] Passwords =
+        ["CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO"];
+
+    public int LastFlightHour { get; }
+    public int ContactHour { get; }
+    public int MessagePlace { get; }
+    public int KeyPlace { get; }
+    public int ContactPlace { get; }
+    public string Password { get; }
+    public int LockerNumber { get; }
+
+    public bool MessageRead { get; set; }
+    public bool NoteLeft { get; set; }
+    public bool ContactWaiting { get; set; }
+    public bool ContactHere { get; set; }
+    public bool HasKey { get; set; }
+    public bool HasCase { get; set; }
+    public bool Contacted { get; set; }
+
+    public string MeetPlace { get; set; } = "";
+    public double MeetTime { get; set; }
+
+    public Mission(Random random, int startHour)
+    {
+        LastFlightHour = random.Next(1, 3) + 14;
+        ContactHour = random.Next(1, 3) + startHour;
+        MessagePlace = random.Next(1, 19);
+        KeyPlace = random.Next(1, 19);
+        ContactPlace = random.Next(1, 19);
+        Password = Passwords[random.Next(Passwords.Length)];
+        LockerNumber = random.Next(1, 901) + 99;
+    }
+
+    // The contact waits a quarter of an hour (15 on the clock) from the meeting time
+    public bool IsMeetingNow(string placeName, double time) =>
+        placeName == MeetPlace && MeetTime <= time && MeetTime + 0.15 > time;
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only asks questions. Where the answers come from
+// (keyboard, test, AI player) is somebody else's problem.
+// Every method returns null when there is no more input.
+public interface IPlayerInput
+{
+    string? AskText(string question);
+    double? AskNumber(string question);
+    int? AskWholeNumber(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+using System.Globalization;
+
+public class ConsoleInput : IPlayerInput
+{
+    public string? AskText(string question)
+    {
+        Console.WriteLine(question);
+        return ReadAnswer();
+    }
+
+    // Like BASIC: keep asking until the answer is a number
+    public double? AskNumber(string question)
+    {
+        Console.WriteLine(question);
+        while (true)
+        {
+            string? answer = ReadAnswer();
+            if (answer is null) return null;
+            if (double.TryParse(answer, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+                && double.IsFinite(number))
+                return number;
+            Console.WriteLine("? REDO FROM START");
+        }
+    }
+
+    public int? AskWholeNumber(string question)
+    {
+        Console.WriteLine(question);
+        while (true)
+        {
+            string? answer = ReadAnswer();
+            if (answer is null) return null;
+            if (int.TryParse(answer, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
+                return number;
+            Console.WriteLine("? REDO FROM START");
+        }
+    }
+
+    private static string? ReadAnswer()
+    {
+        Console.Write("? ");
+        return Console.ReadLine()?.Trim().ToUpperInvariant();
+    }
+}
+```
+
+#### GameOutcome.cs
+
+```csharp
+public enum GameOutcome
+{
+    Success,
+    TooLate,
+    Captured,
+    NoMoreInput,
 }
 ```
 
@@ -487,14 +1116,17 @@ class Rendezvous
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
-import random
 import math
+import random
+import sys
 
-LOCATIONS = ["", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
-    "PARK", "CAFE", "BANK", "CINEMA", "HOTEL", "CASINO", "TOWN SQUARE", "POST OFFICE",
-    "POLICE STATION", "FAIRGROUND", "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE"]
+PLACES = ["", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
+          "PARK", "CAFE", "BANK", "CINEMA", "HOTEL",
+          "CASINO", "TOWN SQUARE", "POST OFFICE", "POLICE STATION", "FAIRGROUND",
+          "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE"]
 VERBS = ["", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP"]
 PASSWORDS = ["CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO"]
 
@@ -503,382 +1135,527 @@ def fna(n):
     return random.randint(1, n)
 
 
-class Game:
-    def __init__(self):
-        self.p = 1
-        self.x = 1
-        self.y = 0
-        self.u = 0
-        self.u_val = 0.0
-        self.nm = 0
-        self.ne = 0
-        self.s = ""
-        self.b = ""
-        self.f = [0] * 8
-        self.dt = 0
-        self.t1 = 0.0
+def ask_text():
+    """INPUT: when the input runs out, the game ends quietly."""
+    try:
+        return input("? ").strip().upper()
+    except EOFError:
+        sys.exit(0)
 
-        self.h = fna(2) + 8
-        self.m = 0
-        self.fh = fna(2) + 14
-        self.ch = fna(2) + self.h
-        self.mp = fna(18)
-        self.kp = fna(18)
-        self.ep = fna(18)
-        self.cp = fna(18)
-        self.password = random.choice(PASSWORDS)
-        self.nl = fna(900) + 99
 
-    def travel(self, np):
-        ny = (np - 1) // 5
-        nx = np - 5 * ny
-        dx = abs(self.x - nx)
-        dy = abs(self.y - ny)
-        self.x, self.y = nx, ny
-        d = math.sqrt(dx * dx + dy * dy)
-        self.dt = int(5 * d)
+def ask_number():
+    while True:
+        text = ask_text()
+        try:
+            number = float(text)
+            if math.isfinite(number):
+                return number
+        except ValueError:
+            pass
+        print("? REDO FROM START")
 
-    def intro(self):
+
+def ask_whole_number():
+    while True:
+        text = ask_text()
+        try:
+            return int(text)
+        except ValueError:
+            print("? REDO FROM START")
+
+
+def basic(n):
+    """Prints a number the way BASIC does: 12.3, not 12.30 or 12.0."""
+    return f"{n:.10f}".rstrip("0").rstrip(".")
+
+
+def clear_screen():
+    print("\x1b[2J\x1b[H", end="")
+
+
+# The same variables as the BASIC program
+s = {"f": [0] * 8}  # F(1) to F(7): flags for the mission
+
+
+def last_flight():
+    print("LAST FLIGHT LEAVES")
+    print(f"AT {s['fh']}.00")
+    print()
+    print("PRESS RETURN TO CONTINUE")
+    ask_text()
+
+
+def set_up():
+    s["h"] = fna(2) + 8
+    s["m"] = 0
+    s["fh"] = fna(2) + 14
+    s["ch"] = fna(2) + s["h"]
+    clear_screen()
+    print()
+    print()
+    s["ne"] = 0
+    s["mp"], s["kp"] = fna(18), fna(18)
+    s["ep"], s["cp"] = fna(18), fna(18)
+    s["password"] = PASSWORDS[fna(6) - 1]
+    s["nl"] = fna(900) + 99
+    print("RENDEZVOUS")
+    print("==========")
+    print()
+    print("COLLECT MESSAGE FROM")
+    print(f"THE {PLACES[s['mp']]}")
+    print("CONTACT WILL COLLECT")
+    print(f"FROM THE {PLACES[s['cp']]}")
+    print(f"AT {s['ch']}.00")
+    last_flight()
+
+
+def travel(np):
+    """Distance on the 5 x 4 map decides how many minutes a journey takes."""
+    ny = (np - 1) // 5
+    nx = np - 5 * ny
+    dx, dy = abs(s["x"] - nx), abs(s["y"] - ny)
+    s["x"], s["y"] = nx, ny
+    s["dt"] = int(5 * math.sqrt(dx * dx + dy * dy))
+
+
+def move():
+    np = 0
+    while np == 0:
+        print()
+        print("WHERE TO")
+        place = ask_text()
+        for i in range(1, 21):
+            if place == PLACES[i]:
+                np = i
+    travel(np)
+    s["p"] = np
+
+
+def say():
+    s["dt"] = 5
+    print()
+    print("SAY WHAT")
+    words = ask_text()
+    if s["ep"] == s["p"]:
+        s["message"] = "YOU ATTRACTED THE ENEMY AGENT!"
+        return
+    if s["f"][3] == 0:
+        s["message"] = "NOBODY HEARS YOU"
+        return
+    if words != s["password"]:
+        s["message"] = "CONTACT IGNORES YOU!"
+        return
+    if s["f"][6] == 1:
+        s["message"] = "YOU MADE CONTACT - HE TAKES THE CASE!"
+    s["f"][7] = 1
+
+
+def examine():
+    s["dt"] = 5
+    print()
+    print("WHAT DO YOU WANT TO EXAMINE")
+    thing = ask_text()
+    if thing == "CASE":
+        s["message"] = "TOP SECRET!"
+    elif thing == "KEY":
+        s["message"] = f"A NUMBER - {s['nl']}"
+    else:
+        s["message"] = "NOTHING SPECIAL!"
+
+
+def read_message():
+    # Like the book, READ does not set the time it takes: the last one is used again
+    if s["p"] != s["mp"] or s["f"][1] == 1:
+        s["message"] = "NOTHING TO READ!"
+        return
+    s["message"] = f"A WORD - '{s['password']}'"
+    s["f"][1] = 1
+
+
+def open_locker():
+    s["dt"] = 5
+    if s["p"] != 16:
+        s["message"] = "NOTHING TO OPEN"
+        return
+    if s["f"][5] == 0:
+        s["message"] = "YOU HAVE NO KEY"
+        return
+    print()
+    print("WHAT NUMBER LOCKER")
+    number = ask_number()
+    if s["nl"] != number:
+        s["message"] = "THE KEY DOES NOT FIT"
+        return
+    s["message"] = "LOCKER IS OPEN - YOU HAVE THE CASE!"
+    s["f"][6] = 1
+
+
+def follow():
+    s["dt"] = 5
+    if s["ep"] != s["p"]:
+        s["message"] = "FOLLOW WHO?"
+        return
+    np = fna(20)
+    travel(np)
+    s["p"] = np
+    if fna(10) > 8:
+        s["p"] = s["kp"]  # He leads you to the key
+    if fna(10) > 7:
+        s["message"] = "YOU LOST HIM AFTER A WHILE!"
+        return
+    s["ep"] = s["p"]
+    s["message"] = "YOU KEPT HIM IN SIGHT"
+
+
+def wait():
+    print()
+    print("HOW MANY MINUTES")
+    s["dt"] = ask_whole_number()
+
+
+def leave():
+    print()
+    print("WHERE DO YOU WANT TO MEET")
+    s["meet_place"] = ask_text()
+    print()
+    print("WHAT TIME (HH.MM)")
+    s["u"] = ask_number()
+    if s["p"] == s["cp"] and s["t1"] < s["u"] and s["h"] < s["ch"]:
+        s["f"][2] = 1
+    s["dt"] = 5
+
+
+def search():
+    s["message"] = "NOTHING HERE"
+    s["dt"] = 10
+    if s["p"] == s["kp"]:
+        s["message"] = "YOU FOUND A KEY"
+        s["f"][5] = 1
+
+
+def time_now():
+    s["dt"] = 0
+    s["message"] = f"TIME IS NOW {s['h']}.{s['m']}"
+
+
+def help_me():
+    s["dt"] = 5
+    if s["u"] != 0:
+        print()
+        print("MEETING PLACE IS")
+        print(f"{s['meet_place']} AT {basic(s['u'])}")
+    last_flight()
+
+
+def pardon():
+    s["dt"] = 0
+    s["message"] = "PARDON?"
+
+
+def success():
+    print()
+    print("WELL DONE. YOUR MISSION WAS A SUCCESS!")
+    time_left = (s["fh"] - s["h"]) * 60 - s["m"]
+    rating = math.floor((20 / s["nm"] + time_left / 120) * 50)
+    print()
+    print("YOUR SPY RATING")
+    print(f"IS {rating}")
+
+
+ACTIONS = [None, move, say, examine, read_message, open_locker, follow,
+           wait, leave, search, time_now, help_me, pardon]
+
+
+def main():
+    set_up()
+    s.update(p=1, y=0, x=1, ep=10, u=0, nm=0, dt=0, t1=0.0, meet_place="", message="")
+    f = s["f"]
+
+    while True:
+        clear_screen()
+        print()
         print("RENDEZVOUS")
-        print("===========\n")
-        print(f"COLLECT MESSAGE FROM THE {LOCATIONS[self.mp]}")
-        print(f"CONTACT WILL COLLECT FROM THE {LOCATIONS[self.cp]}")
-        print(f"AT {self.ch}.00")
-        print(f"LAST FLIGHT LEAVES AT {self.fh}.00")
-        input("\nPRESS RETURN TO CONTINUE")
+        print("==========")
+        s["nm"] += 1
+        print()
+        print()
+        print(s["message"])
+        print()
+        print()
+        print(f"YOU ARE AT THE {PLACES[s['p']]}")
 
-    def move(self):
-        while True:
-            n = input("\nWHERE TO: ").strip().upper()
-            np = 0
-            for i in range(1, 21):
-                if n == LOCATIONS[i]:
-                    np = i
-            if np == 0:
-                continue
-            self.travel(np)
-            self.p = np
-            return False
+        if s["ep"] == s["p"]:
+            print("ENEMY AGENT IS HERE")
+            s["ne"] += 1
+        if s["ep"] != s["p"]:
+            s["ne"] = 0
+        if s["p"] == s["mp"] and f[1] == 0:
+            print("MESSAGE FOR YOU HERE")
 
-    def say(self):
-        self.dt = 5
-        q = input("\nSAY WHAT: ").strip().upper()
-        if self.ep == self.p:
-            self.b = "YOU ATTRACTED THE ENEMY AGENT!"
-            return False
-        if self.f[3] == 0:
-            self.b = "NOBODY HEARS YOU"
-            return False
-        if q != self.password:
-            self.b = "CONTACT IGNORES YOU!"
-            return False
-        if self.f[6] == 1:
-            self.b = "YOU MADE CONTACT - HE TAKES THE CASE!"
-        self.f[7] = 1
-        return False
+        f[3] = 0
+        s["t1"] = s["h"] + s["m"] / 100
+        if f[4] == 1 and PLACES[s["p"]] == s["meet_place"] and s["u"] <= s["t1"] < s["u"] + 0.15:
+            print("CONTACT IS HERE")
+            f[3] = 1
 
-    def examine(self):
-        self.dt = 5
-        q = input("\nWHAT DO YOU WANT TO EXAMINE: ").strip().upper()
-        if q == "CASE":
-            self.b = "TOP SECRET!"
-        elif q == "KEY":
-            self.b = f"A NUMBER - {self.nl}"
-        else:
-            self.b = "NOTHING SPECIAL!"
-        return False
+        if s["p"] == 1 and s["h"] < s["fh"] and f[7] == 1:
+            success()
+            return
 
-    def read(self):
-        if self.p != self.mp or self.f[1] == 1:
-            self.b = "NOTHING TO READ!"
-            return False
-        self.b = f"A WORD - '{self.password}'"
-        self.f[1] = 1
-        return False
+        print()
+        print()
+        print("WHAT NEXT")
+        s["message"] = ""
+        command = ask_text()
 
-    def open_locker(self):
-        self.dt = 5
-        if self.p != 16:
-            self.b = "NOTHING TO OPEN"
-            return False
-        if self.f[5] == 0:
-            self.b = "YOU HAVE NO KEY"
-            return False
-        try:
-            yn = int(input("\nWHAT NUMBER LOCKER: ").strip())
-        except ValueError:
-            yn = -1
-        if yn != self.nl:
-            self.b = "THE KEY DOES NOT FIT"
-            return False
-        self.b = "LOCKER IS OPEN - YOU HAVE THE CASE!"
-        self.f[6] = 1
-        return False
+        v = 12
+        for i in range(1, 12):
+            if command == VERBS[i]:
+                v = i
 
-    def follow(self):
-        self.dt = 5
-        if self.ep != self.p:
-            self.b = "FOLLOW WHO?"
-            return False
-        np = fna(20)
-        self.travel(np)
-        self.p = np
-        if fna(10) > 8:
-            self.p = self.kp
-        if fna(10) > 7:
-            self.b = "YOU LOST HIM AFTER A WHILE!"
-            return False
-        self.ep = self.p
-        self.b = "YOU KEPT HIM IN SIGHT"
-        return False
+        if s["ne"] == 3 and fna(10) > 3 and v != 1:
+            s["message"] = "ENEMY AGENT SEES YOU!"
+            continue
+        if s["ne"] == 4:
+            print("YOU ARE CAPTURED!")
+            return
 
-    def wait(self):
-        try:
-            self.dt = int(input("\nHOW MANY MINUTES: ").strip())
-        except ValueError:
-            self.dt = 0
-        return False
+        ACTIONS[v]()
 
-    def leave(self):
-        self.s = input("\nWHERE DO YOU WANT TO MEET: ").strip().upper()
-        try:
-            self.u_val = float(input("\nWHAT TIME (HH.MM): ").strip())
-        except ValueError:
-            self.u_val = 0.0
-        if self.p == self.cp and self.t1 < self.u_val and self.h < self.ch:
-            self.f[2] = 1
-        self.u = self.u_val
-        self.dt = 5
-        return False
-
-    def search(self):
-        self.b = "NOTHING HERE"
-        self.dt = 10
-        if self.p == self.kp:
-            self.b = "YOU FOUND A KEY"
-            self.f[5] = 1
-        return False
-
-    def time(self):
-        self.dt = 0
-        self.b = f"TIME IS NOW {self.h}.{self.m:02d}"
-        return False
-
-    def help(self):
-        self.dt = 5
-        if self.u_val != 0:
-            print("\nMEETING PLACE IS")
-            print(f"{self.s} AT {self.u_val}")
-        print(f"LAST FLIGHT LEAVES AT {self.fh}.00")
-        return False
-
-    def win(self):
-        print("\nWELL DONE. YOUR MISSION WAS A SUCCESS!")
-        tl = (self.fh - self.h) * 60 - self.m
-        score = int((20 / self.nm + tl / 120) * 50)
-        print(f"\nYOUR SPY RATING IS {score}")
-
-    def dispatch(self, v):
-        actions = {
-            1: self.move, 2: self.say, 3: self.examine, 4: self.read,
-            5: self.open_locker, 6: self.follow, 7: self.wait,
-            8: self.leave, 9: self.search, 10: self.time, 11: self.help,
-        }
-        if v in actions:
-            return actions[v]()
-        self.dt = 0
-        self.b = "PARDON?"
-        return False
-
-    def play(self):
-        self.intro()
-        while True:
-            print("\nRENDEZVOUS")
-            print("===========")
-            self.nm += 1
-            print()
-            print(self.b)
-            self.b = ""
-            print(f"\nYOU ARE AT THE {LOCATIONS[self.p]}")
-
-            if self.ep == self.p:
-                print("ENEMY AGENT IS HERE")
-                self.ne += 1
-            else:
-                self.ne = 0
-
-            if self.p == self.mp and self.f[1] == 0:
-                print("MESSAGE FOR YOU HERE")
-
-            self.f[3] = 0
-            self.t1 = self.h + self.m / 100
-            if self.f[4] == 1 and LOCATIONS[self.p] == self.s and self.u <= self.t1 < self.u + 0.15:
-                print("CONTACT IS HERE")
-                self.f[3] = 1
-
-            if self.p == 1 and self.h < self.fh and self.f[7] == 1:
-                self.win()
-                return
-
-            command = input("\nWHAT NEXT: ").strip().upper()
-
-            v = 0
-            for i in range(1, 12):
-                if command == VERBS[i]:
-                    v = i
-            if v == 0:
-                v = 12
-
-            if self.ne == 3 and fna(10) > 3 and v != 1:
-                self.b = "ENEMY AGENT SEES YOU!"
-                continue
-            if self.ne == 4:
-                print("YOU ARE CAPTURED!")
-                return
-
-            self.dispatch(v)
-
-            self.m += self.dt
-            if self.m > 59:
-                self.m -= 60
-                self.h += 1
-            if self.f[2] == 1 and self.h >= self.ch:
-                self.f[4] = 1
-            if self.h == self.fh:
-                print("TOO LATE")
-                return
-            if fna(10) > 9:
-                self.ep = 10
+        s["m"] += s["dt"]
+        if s["m"] > 59:
+            s["m"] -= 60
+            s["h"] += 1
+        if f[2] == 1 and s["h"] >= s["ch"]:
+            f[4] = 1
+        if s["h"] == s["fh"]:
+            print("TOO LATE ")
+            return
+        if fna(10) > 9:
+            s["ep"] = 10
 
 
-if __name__ == "__main__":
-    Game().play()
+main()
 ```
 
 </details>
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
 import java.util.Scanner;
 
 public class Rendezvous {
-    static String[] locations = { "", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
-        "PARK", "CAFE", "BANK", "CINEMA", "HOTEL", "CASINO", "TOWN SQUARE", "POST OFFICE",
-        "POLICE STATION", "FAIRGROUND", "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE" };
-    static String[] verbs = { "", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP" };
-    static String[] passwords = { "CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO" };
-    static Random rnd = new Random();
-    static Scanner scanner = new Scanner(System.in);
+    static final Random RND = new Random();
+    static final Scanner SCANNER = new Scanner(System.in);
 
-    static int p, x, y, ep, u, nm, ne, mp, kp, cp, nl, h, m, fh, ch, dt;
-    static double uVal = 0, t1;
-    static int[] f = new int[8];
-    static String s = "", b = "", password;
+    static final String[] PLACES = {
+        "", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
+        "PARK", "CAFE", "BANK", "CINEMA", "HOTEL",
+        "CASINO", "TOWN SQUARE", "POST OFFICE", "POLICE STATION", "FAIRGROUND",
+        "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE"
+    };
+    static final String[] VERBS = {
+        "", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP"
+    };
+    static final String[] PASSWORDS = { "CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO" };
 
-    static int fna(int n) { return rnd.nextInt(n) + 1; }
+    // The same variables as the BASIC program
+    static int p, x, y, ep, ne, nm, h, m, dt, fh, ch, mp, kp, cp, nl;
+    static double u, t1;
+    static String meetPlace = "", message = "", password = "";
+    static final int[] f = new int[8]; // F(1) to F(7): flags for the mission
+
+    static int fna(int n) {
+        return RND.nextInt(n) + 1;
+    }
 
     public static void main(String[] args) {
-        p = 1; y = 0; x = 1;
+        setUp();
+        p = 1; y = 0; x = 1; ep = 10; // You start at the airport, the enemy at the hotel
         u = 0; nm = 0;
-        h = fna(2) + 8; m = 0;
-        fh = fna(2) + 14;
-        ch = fna(2) + h;
-        ne = 0;
-        mp = fna(18); kp = fna(18);
-        ep = fna(18); cp = fna(18);
-        password = passwords[rnd.nextInt(passwords.length)];
-        nl = fna(900) + 99;
-
-        System.out.println("RENDEZVOUS");
-        System.out.println("===========\n");
-        System.out.println("COLLECT MESSAGE FROM THE " + locations[mp]);
-        System.out.println("CONTACT WILL COLLECT FROM THE " + locations[cp]);
-        System.out.println("AT " + ch + ".00");
-        System.out.println("LAST FLIGHT LEAVES AT " + fh + ".00");
-        System.out.print("\nPRESS RETURN TO CONTINUE");
-        if (!scanner.hasNextLine()) return;
-        scanner.nextLine();
 
         while (true) {
-            System.out.println("\nRENDEZVOUS");
-            System.out.println("===========");
+            System.out.print("\u001b[2J\u001b[H"); // CLS
+            System.out.println();
+            System.out.println("RENDEZVOUS");
+            System.out.println("==========");
             nm++;
             System.out.println();
-            System.out.println(b);
-            b = "";
-            System.out.println("\nYOU ARE AT THE " + locations[p]);
+            System.out.println();
+            System.out.println(message);
+            System.out.println();
+            System.out.println();
+            System.out.println("YOU ARE AT THE " + PLACES[p]);
 
             if (ep == p) { System.out.println("ENEMY AGENT IS HERE"); ne++; }
-            else ne = 0;
-
+            if (ep != p) ne = 0;
             if (p == mp && f[1] == 0) System.out.println("MESSAGE FOR YOU HERE");
 
             f[3] = 0;
             t1 = h + m / 100.0;
-            if (f[4] == 1 && locations[p].equals(s) && u <= t1 && u + 0.15 > t1) {
+            if (f[4] == 1 && PLACES[p].equals(meetPlace) && u <= t1 && u + 0.15 > t1) {
                 System.out.println("CONTACT IS HERE");
                 f[3] = 1;
             }
 
-            if (p == 1 && h < fh && f[7] == 1) { win(); return; }
+            if (p == 1 && h < fh && f[7] == 1) { success(); return; }
 
-            System.out.print("\nWHAT NEXT: ");
-            if (!scanner.hasNextLine()) return;
-            String input = scanner.nextLine().trim().toUpperCase();
+            System.out.println();
+            System.out.println();
+            System.out.println("WHAT NEXT");
+            message = "";
+            String command = askText();
 
             int v = 0;
             for (int i = 1; i <= 11; i++)
-                if (input.equals(verbs[i])) v = i;
+                if (command.equals(VERBS[i])) v = i;
             if (v == 0) v = 12;
 
-            if (ne == 3 && fna(10) > 3 && v != 1) { b = "ENEMY AGENT SEES YOU!"; continue; }
+            if (ne == 3 && fna(10) > 3 && v != 1) { message = "ENEMY AGENT SEES YOU!"; continue; }
             if (ne == 4) { System.out.println("YOU ARE CAPTURED!"); return; }
 
-            if (dispatch(v)) return;
+            switch (v) {
+                case 1 -> move();
+                case 2 -> say();
+                case 3 -> examine();
+                case 4 -> readMessage();
+                case 5 -> openLocker();
+                case 6 -> follow();
+                case 7 -> waitMinutes();
+                case 8 -> leave();
+                case 9 -> search();
+                case 10 -> time();
+                case 11 -> help();
+                default -> { dt = 0; message = "PARDON?"; }
+            }
 
             m += dt;
             if (m > 59) { m -= 60; h++; }
             if (f[2] == 1 && h >= ch) f[4] = 1;
-            if (h == fh) { System.out.println("TOO LATE"); return; }
+            if (h == fh) { System.out.println("TOO LATE "); return; }
             if (fna(10) > 9) ep = 10;
         }
     }
 
-    static boolean dispatch(int v) {
-        switch (v) {
-            case 1: return move();
-            case 2: return say();
-            case 3: return examine();
-            case 4: return read();
-            case 5: return open();
-            case 6: return follow();
-            case 7: return wait_();
-            case 8: return leave();
-            case 9: return search();
-            case 10: return time_();
-            case 11: return help();
-            default: dt = 0; b = "PARDON?"; return false;
-        }
-    }
-
-    static boolean move() {
-        while (true) {
-            System.out.print("\nWHERE TO: ");
-            if (!scanner.hasNextLine()) return true;
-            String n = scanner.nextLine().trim().toUpperCase();
-            int np = 0;
+    static void move() {
+        int np = 0;
+        while (np == 0) {
+            System.out.println();
+            System.out.println("WHERE TO");
+            String place = askText();
             for (int i = 1; i <= 20; i++)
-                if (n.equals(locations[i])) np = i;
-            if (np == 0) continue;
-            travel(np);
-            p = np;
-            return false;
+                if (place.equals(PLACES[i])) np = i;
         }
+        travel(np);
+        p = np;
     }
 
+    static void say() {
+        dt = 5;
+        System.out.println();
+        System.out.println("SAY WHAT");
+        String words = askText();
+        if (ep == p) { message = "YOU ATTRACTED THE ENEMY AGENT!"; return; }
+        if (f[3] == 0) { message = "NOBODY HEARS YOU"; return; }
+        if (!words.equals(password)) { message = "CONTACT IGNORES YOU!"; return; }
+        if (f[6] == 1) message = "YOU MADE CONTACT - HE TAKES THE CASE!";
+        f[7] = 1;
+    }
+
+    static void examine() {
+        dt = 5;
+        System.out.println();
+        System.out.println("WHAT DO YOU WANT TO EXAMINE");
+        String thing = askText();
+        if (thing.equals("CASE")) { message = "TOP SECRET!"; return; }
+        if (thing.equals("KEY")) { message = "A NUMBER - " + nl; return; }
+        message = "NOTHING SPECIAL!";
+    }
+
+    // Like the book, READ does not set the time it takes: the last one is used again
+    static void readMessage() {
+        if (p != mp || f[1] == 1) { message = "NOTHING TO READ!"; return; }
+        message = "A WORD - '" + password + "'";
+        f[1] = 1;
+    }
+
+    static void openLocker() {
+        dt = 5;
+        if (p != 16) { message = "NOTHING TO OPEN"; return; }
+        if (f[5] == 0) { message = "YOU HAVE NO KEY"; return; }
+        System.out.println();
+        System.out.println("WHAT NUMBER LOCKER");
+        double number = askNumber();
+        if (nl != number) { message = "THE KEY DOES NOT FIT"; return; }
+        message = "LOCKER IS OPEN - YOU HAVE THE CASE!";
+        f[6] = 1;
+    }
+
+    static void follow() {
+        dt = 5;
+        if (ep != p) { message = "FOLLOW WHO?"; return; }
+        int np = fna(20);
+        travel(np);
+        p = np;
+        if (fna(10) > 8) p = kp; // He leads you to the key
+        if (fna(10) > 7) { message = "YOU LOST HIM AFTER A WHILE!"; return; }
+        ep = p;
+        message = "YOU KEPT HIM IN SIGHT";
+    }
+
+    static void waitMinutes() {
+        System.out.println();
+        System.out.println("HOW MANY MINUTES");
+        dt = askWholeNumber();
+    }
+
+    static void leave() {
+        System.out.println();
+        System.out.println("WHERE DO YOU WANT TO MEET");
+        meetPlace = askText();
+        System.out.println();
+        System.out.println("WHAT TIME (HH.MM)");
+        u = askNumber();
+        if (p == cp && t1 < u && h < ch) f[2] = 1;
+        dt = 5;
+    }
+
+    static void search() {
+        message = "NOTHING HERE";
+        dt = 10;
+        if (p == kp) { message = "YOU FOUND A KEY"; f[5] = 1; }
+    }
+
+    static void time() {
+        dt = 0;
+        message = "TIME IS NOW " + h + "." + m;
+    }
+
+    static void help() {
+        dt = 5;
+        if (u != 0) {
+            System.out.println();
+            System.out.println("MEETING PLACE IS");
+            System.out.println(meetPlace + " AT " + basic(u));
+        }
+        lastFlight();
+    }
+
+    static void success() {
+        System.out.println();
+        System.out.println("WELL DONE. YOUR MISSION WAS A SUCCESS!");
+        int timeLeft = (fh - h) * 60 - m;
+        int rating = (int) Math.floor((20.0 / nm + timeLeft / 120.0) * 50);
+        System.out.println();
+        System.out.println("YOUR SPY RATING");
+        System.out.println("IS " + rating);
+    }
+
+    // Distance on the 5 x 4 map decides how many minutes a journey takes
     static void travel(int np) {
         int ny = (np - 1) / 5;
         int nx = np - 5 * ny;
@@ -888,111 +1665,72 @@ public class Rendezvous {
         dt = (int) (5 * d);
     }
 
-    static boolean say() {
-        dt = 5;
-        System.out.print("\nSAY WHAT: ");
-        if (!scanner.hasNextLine()) return true;
-        String q = scanner.nextLine().trim().toUpperCase();
-        if (ep == p) { b = "YOU ATTRACTED THE ENEMY AGENT!"; return false; }
-        if (f[3] == 0) { b = "NOBODY HEARS YOU"; return false; }
-        if (!q.equals(password)) { b = "CONTACT IGNORES YOU!"; return false; }
-        if (f[6] == 1) b = "YOU MADE CONTACT - HE TAKES THE CASE!";
-        f[7] = 1;
-        return false;
+    static void setUp() {
+        h = fna(2) + 8; m = 0;
+        fh = fna(2) + 14;
+        ch = fna(2) + h;
+        System.out.print("\u001b[2J\u001b[H");
+        System.out.println();
+        System.out.println();
+        ne = 0;
+        mp = fna(18); kp = fna(18);
+        ep = fna(18); cp = fna(18);
+        password = PASSWORDS[fna(6) - 1];
+        nl = fna(900) + 99;
+        System.out.println("RENDEZVOUS");
+        System.out.println("==========");
+        System.out.println();
+        System.out.println("COLLECT MESSAGE FROM");
+        System.out.println("THE " + PLACES[mp]);
+        System.out.println("CONTACT WILL COLLECT");
+        System.out.println("FROM THE " + PLACES[cp]);
+        System.out.println("AT " + ch + ".00");
+        lastFlight();
     }
 
-    static boolean examine() {
-        dt = 5;
-        System.out.print("\nWHAT DO YOU WANT TO EXAMINE: ");
-        if (!scanner.hasNextLine()) return true;
-        String q = scanner.nextLine().trim().toUpperCase();
-        if (q.equals("CASE")) b = "TOP SECRET!";
-        else if (q.equals("KEY")) b = "A NUMBER - " + nl;
-        else b = "NOTHING SPECIAL!";
-        return false;
+    static void lastFlight() {
+        System.out.println("LAST FLIGHT LEAVES");
+        System.out.println("AT " + fh + ".00");
+        System.out.println();
+        System.out.println("PRESS RETURN TO CONTINUE");
+        askText();
     }
 
-    static boolean read() {
-        if (p != mp || f[1] == 1) { b = "NOTHING TO READ!"; return false; }
-        b = "A WORD - '" + password + "'";
-        f[1] = 1;
-        return false;
+    // INPUT: when the input runs out, the game ends quietly
+    static String askText() {
+        System.out.print("? ");
+        System.out.flush();
+        if (!SCANNER.hasNextLine()) System.exit(0);
+        return SCANNER.nextLine().trim().toUpperCase();
     }
 
-    static boolean open() {
-        dt = 5;
-        if (p != 16) { b = "NOTHING TO OPEN"; return false; }
-        if (f[5] == 0) { b = "YOU HAVE NO KEY"; return false; }
-        System.out.print("\nWHAT NUMBER LOCKER: ");
-        if (!scanner.hasNextLine()) return true;
-        int yn;
-        try { yn = Integer.parseInt(scanner.nextLine().trim()); } catch (NumberFormatException e) { yn = -1; }
-        if (yn != nl) { b = "THE KEY DOES NOT FIT"; return false; }
-        b = "LOCKER IS OPEN - YOU HAVE THE CASE!";
-        f[6] = 1;
-        return false;
-    }
-
-    static boolean follow() {
-        dt = 5;
-        if (ep != p) { b = "FOLLOW WHO?"; return false; }
-        int np = fna(20);
-        travel(np);
-        p = np;
-        if (fna(10) > 8) p = kp;
-        if (fna(10) > 7) { b = "YOU LOST HIM AFTER A WHILE!"; return false; }
-        ep = p;
-        b = "YOU KEPT HIM IN SIGHT";
-        return false;
-    }
-
-    static boolean wait_() {
-        System.out.print("\nHOW MANY MINUTES: ");
-        if (!scanner.hasNextLine()) return true;
-        try { dt = Integer.parseInt(scanner.nextLine().trim()); } catch (NumberFormatException e) { dt = 0; }
-        return false;
-    }
-
-    static boolean leave() {
-        System.out.print("\nWHERE DO YOU WANT TO MEET: ");
-        if (!scanner.hasNextLine()) return true;
-        s = scanner.nextLine().trim().toUpperCase();
-        System.out.print("\nWHAT TIME (HH.MM): ");
-        if (!scanner.hasNextLine()) return true;
-        try { uVal = Double.parseDouble(scanner.nextLine().trim()); } catch (NumberFormatException e) { uVal = 0; }
-        if (p == cp && t1 < uVal && h < ch) f[2] = 1;
-        u = (int) uVal;
-        dt = 5;
-        return false;
-    }
-
-    static boolean search() {
-        b = "NOTHING HERE"; dt = 10;
-        if (p == kp) { b = "YOU FOUND A KEY"; f[5] = 1; }
-        return false;
-    }
-
-    static boolean time_() {
-        dt = 0;
-        b = "TIME IS NOW " + h + "." + String.format("%02d", m);
-        return false;
-    }
-
-    static boolean help() {
-        dt = 5;
-        if (uVal != 0) {
-            System.out.println("\nMEETING PLACE IS");
-            System.out.println(s + " AT " + uVal);
+    static double askNumber() {
+        while (true) {
+            String text = askText();
+            try {
+                double number = Double.parseDouble(text);
+                if (Double.isFinite(number)) return number;
+            } catch (NumberFormatException e) {
+                // Not a number: ask again
+            }
+            System.out.println("? REDO FROM START");
         }
-        System.out.println("LAST FLIGHT LEAVES AT " + fh + ".00");
-        return false;
     }
 
-    static void win() {
-        System.out.println("\nWELL DONE. YOUR MISSION WAS A SUCCESS!");
-        int tl = (fh - h) * 60 - m;
-        int score = (int) ((20.0 / nm + tl / 120.0) * 50);
-        System.out.println("\nYOUR SPY RATING IS " + score);
+    static int askWholeNumber() {
+        while (true) {
+            String text = askText();
+            try {
+                return Integer.parseInt(text);
+            } catch (NumberFormatException e) {
+                System.out.println("? REDO FROM START");
+            }
+        }
+    }
+
+    // Prints a number the way BASIC does: 12.3, not 12.30 or 12.0
+    static String basic(double n) {
+        return java.math.BigDecimal.valueOf(n).stripTrailingZeros().toPlainString();
     }
 }
 ```
@@ -1000,252 +1738,887 @@ public class Rendezvous {
 </details>
 
 <details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same mission.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same mission: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        RendezvousGame game = new RendezvousGame(new ConsoleInput(), random);
+        game.run();
+    }
+}
+```
+
+#### RendezvousGame.java
+
+```java
+import java.util.Random;
+
+// The game loop: show where you are, take an order, let the clock run.
+public class RendezvousGame {
+    private final PlayerInput input;
+    private final Random random;
+    private final Clock clock;
+    private final Mission mission;
+    private final Spy spy = new Spy();
+    private final EnemyAgent enemy = new EnemyAgent();
+    private final Commands commands;
+    private int turns;
+
+    public RendezvousGame(PlayerInput input, Random random) {
+        this.input = input;
+        this.random = random;
+        this.clock = new Clock(random.nextInt(2) + 1 + 8);
+        this.mission = new Mission(random, clock.hour());
+        this.commands = new Commands(mission, spy, enemy, clock, input, random);
+    }
+
+    public GameOutcome run() {
+        if (!briefing()) return GameOutcome.NO_MORE_INPUT;
+
+        while (true) {
+            showScene();
+
+            if (spy.place() == City.AIRPORT && clock.hour() < mission.lastFlightHour() && mission.contacted) {
+                showRating();
+                return GameOutcome.SUCCESS;
+            }
+
+            System.out.println();
+            System.out.println();
+            String order = input.askText("WHAT NEXT");
+            if (order == null) return GameOutcome.NO_MORE_INPUT;
+            commands.message = "";
+
+            // Hang around the enemy for too long and things go wrong
+            if (enemy.turnsWithYou() == 3 && random.nextInt(10) + 1 > 3 && !order.equals("MOVE")) {
+                commands.message = "ENEMY AGENT SEES YOU!";
+                continue;
+            }
+            if (enemy.turnsWithYou() == 4) {
+                System.out.println("YOU ARE CAPTURED!");
+                return GameOutcome.CAPTURED;
+            }
+
+            Integer minutes = commands.run(order);
+            if (minutes == null) return GameOutcome.NO_MORE_INPUT;
+
+            clock.advance(minutes);
+            if (mission.noteLeft && clock.hour() >= mission.contactHour()) mission.contactWaiting = true;
+            if (clock.hour() == mission.lastFlightHour()) {
+                System.out.println("TOO LATE ");
+                return GameOutcome.TOO_LATE;
+            }
+            if (random.nextInt(10) + 1 > 9) enemy.goBackToHotel();
+        }
+    }
+
+    private boolean briefing() {
+        System.out.print("\u001b[2J\u001b[H");
+        System.out.println();
+        System.out.println();
+        System.out.println("RENDEZVOUS");
+        System.out.println("==========");
+        System.out.println();
+        System.out.println("COLLECT MESSAGE FROM");
+        System.out.println("THE " + City.nameOf(mission.messagePlace()));
+        System.out.println("CONTACT WILL COLLECT");
+        System.out.println("FROM THE " + City.nameOf(mission.contactPlace()));
+        System.out.println("AT " + mission.contactHour() + ".00");
+        return commands.showLastFlight();
+    }
+
+    private void showScene() {
+        System.out.print("\u001b[2J\u001b[H");
+        System.out.println();
+        System.out.println("RENDEZVOUS");
+        System.out.println("==========");
+        turns++;
+        System.out.println();
+        System.out.println();
+        System.out.println(commands.message);
+        System.out.println();
+        System.out.println();
+        System.out.println("YOU ARE AT THE " + City.nameOf(spy.place()));
+
+        if (enemy.watch(spy.place())) System.out.println("ENEMY AGENT IS HERE");
+        if (spy.place() == mission.messagePlace() && !mission.messageRead) System.out.println("MESSAGE FOR YOU HERE");
+
+        mission.contactHere = mission.contactWaiting
+                && mission.isMeetingNow(City.nameOf(spy.place()), clock.reading());
+        if (mission.contactHere) System.out.println("CONTACT IS HERE");
+    }
+
+    private void showRating() {
+        System.out.println();
+        System.out.println("WELL DONE. YOUR MISSION WAS A SUCCESS!");
+        int minutesLeft = (mission.lastFlightHour() - clock.hour()) * 60 - clock.minute();
+        int rating = (int) Math.floor((20.0 / turns + minutesLeft / 120.0) * 50);
+        System.out.println();
+        System.out.println("YOUR SPY RATING");
+        System.out.println("IS " + rating);
+    }
+}
+```
+
+#### Commands.java
+
+```java
+import java.math.BigDecimal;
+import java.util.Random;
+
+// One method per word you can type. Each returns how many minutes it took,
+// or null when there is no more input.
+public class Commands {
+    private final Mission mission;
+    private final Spy spy;
+    private final EnemyAgent enemy;
+    private final Clock clock;
+    private final PlayerInput input;
+    private final Random random;
+    private int lastMinutes;
+
+    // What the next screen will show at the top
+    public String message = "";
+
+    public Commands(Mission mission, Spy spy, EnemyAgent enemy, Clock clock, PlayerInput input, Random random) {
+        this.mission = mission;
+        this.spy = spy;
+        this.enemy = enemy;
+        this.clock = clock;
+        this.input = input;
+        this.random = random;
+    }
+
+    public Integer run(String order) {
+        Integer minutes = switch (order) {
+            case "MOVE" -> move();
+            case "SAY" -> say();
+            case "EXAMINE" -> examine();
+            case "READ" -> read(); // Like the book: READ takes as long as the last order did
+            case "OPEN" -> open();
+            case "FOLLOW" -> follow();
+            case "WAIT" -> input.askWholeNumber("\nHOW MANY MINUTES");
+            case "LEAVE" -> leave();
+            case "SEARCH" -> search();
+            case "TIME" -> time();
+            case "HELP" -> help();
+            default -> pardon();
+        };
+        if (minutes != null) lastMinutes = minutes;
+        return minutes;
+    }
+
+    public boolean showLastFlight() {
+        System.out.println("LAST FLIGHT LEAVES");
+        System.out.println("AT " + mission.lastFlightHour() + ".00");
+        System.out.println();
+        return input.askText("PRESS RETURN TO CONTINUE") != null;
+    }
+
+    private Integer move() {
+        int place = 0;
+        while (place == 0) {
+            String name = input.askText("\nWHERE TO");
+            if (name == null) return null;
+            place = City.find(name);
+        }
+        return spy.travelTo(place);
+    }
+
+    private Integer say() {
+        String words = input.askText("\nSAY WHAT");
+        if (words == null) return null;
+
+        if (enemy.place() == spy.place()) message = "YOU ATTRACTED THE ENEMY AGENT!";
+        else if (!mission.contactHere) message = "NOBODY HEARS YOU";
+        else if (!words.equals(mission.password())) message = "CONTACT IGNORES YOU!";
+        else {
+            // The book's quirk: the right password is enough, case or no case
+            if (mission.hasCase) message = "YOU MADE CONTACT - HE TAKES THE CASE!";
+            mission.contacted = true;
+        }
+        return 5;
+    }
+
+    private Integer examine() {
+        String thing = input.askText("\nWHAT DO YOU WANT TO EXAMINE");
+        if (thing == null) return null;
+
+        message = switch (thing) {
+            case "CASE" -> "TOP SECRET!";
+            case "KEY" -> "A NUMBER - " + mission.lockerNumber(); // Even if you don't have the key
+            default -> "NOTHING SPECIAL!";
+        };
+        return 5;
+    }
+
+    private Integer read() {
+        if (spy.place() != mission.messagePlace() || mission.messageRead) {
+            message = "NOTHING TO READ!";
+        } else {
+            message = "A WORD - '" + mission.password() + "'";
+            mission.messageRead = true;
+        }
+        return lastMinutes;
+    }
+
+    private Integer open() {
+        if (spy.place() != City.STATION) { message = "NOTHING TO OPEN"; return 5; }
+        if (!mission.hasKey) { message = "YOU HAVE NO KEY"; return 5; }
+
+        Double number = input.askNumber("\nWHAT NUMBER LOCKER");
+        if (number == null) return null;
+
+        if (number != mission.lockerNumber()) {
+            message = "THE KEY DOES NOT FIT";
+        } else {
+            message = "LOCKER IS OPEN - YOU HAVE THE CASE!";
+            mission.hasCase = true;
+        }
+        return 5;
+    }
+
+    private Integer follow() {
+        if (enemy.place() != spy.place()) { message = "FOLLOW WHO?"; return 5; }
+
+        // The trip takes as long as the distance says, not five minutes
+        int minutes = spy.travelTo(random.nextInt(20) + 1);
+        if (random.nextInt(10) + 1 > 8) spy.setPlace(mission.keyPlace()); // He leads you to the key
+
+        if (random.nextInt(10) + 1 > 7) {
+            message = "YOU LOST HIM AFTER A WHILE!";
+        } else {
+            enemy.setPlace(spy.place());
+            message = "YOU KEPT HIM IN SIGHT";
+        }
+        return minutes;
+    }
+
+    private Integer leave() {
+        String place = input.askText("\nWHERE DO YOU WANT TO MEET");
+        if (place == null) return null;
+        Double time = input.askNumber("\nWHAT TIME (HH.MM)");
+        if (time == null) return null;
+
+        mission.meetPlace = place;
+        mission.meetTime = time;
+        // The note only counts if it is left at the right place, for a later time, before the contact comes
+        if (spy.place() == mission.contactPlace() && clock.reading() < time && clock.hour() < mission.contactHour()) {
+            mission.noteLeft = true;
+        }
+        return 5;
+    }
+
+    private Integer search() {
+        message = "NOTHING HERE";
+        if (spy.place() == mission.keyPlace()) {
+            message = "YOU FOUND A KEY";
+            mission.hasKey = true;
+        }
+        return 10;
+    }
+
+    private Integer time() {
+        message = "TIME IS NOW " + clock;
+        return 0;
+    }
+
+    private Integer help() {
+        if (mission.meetTime != 0) {
+            System.out.println();
+            System.out.println("MEETING PLACE IS");
+            System.out.println(mission.meetPlace + " AT "
+                    + BigDecimal.valueOf(mission.meetTime).stripTrailingZeros().toPlainString());
+        }
+        return showLastFlight() ? 5 : null;
+    }
+
+    private Integer pardon() {
+        message = "PARDON?";
+        return 0;
+    }
+}
+```
+
+#### City.java
+
+```java
+import java.util.List;
+
+// The town on the map: 20 places in a grid, five across and four down.
+public final class City {
+    public static final int AIRPORT = 1;
+    public static final int HOTEL = 10;
+    public static final int STATION = 16;
+
+    private static final List<String> PLACES = List.of(
+            "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
+            "PARK", "CAFE", "BANK", "CINEMA", "HOTEL",
+            "CASINO", "TOWN SQUARE", "POST OFFICE", "POLICE STATION", "FAIRGROUND",
+            "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE");
+
+    private City() {
+    }
+
+    public static String nameOf(int place) {
+        return PLACES.get(place - 1);
+    }
+
+    // Returns 0 if there is no such place
+    public static int find(String name) {
+        return PLACES.indexOf(name) + 1;
+    }
+
+    public static MapSpot spotOf(int place) {
+        int row = (place - 1) / 5;
+        return new MapSpot(place - 5 * row, row);
+    }
+}
+```
+
+#### MapSpot.java
+
+```java
+// A square on the map. Five minutes per square, as the crow flies.
+public record MapSpot(int x, int y) {
+    public int minutesTo(MapSpot other) {
+        int dx = x - other.x, dy = y - other.y;
+        return (int) (5 * Math.sqrt(dx * dx + dy * dy));
+    }
+}
+```
+
+#### Spy.java
+
+```java
+// You. place() is where the game says you are, spot is where you are on the map.
+// They only differ when an enemy agent leads you to the key (a quirk from the book).
+public class Spy {
+    private int place = City.AIRPORT;
+    private MapSpot spot = City.spotOf(City.AIRPORT);
+
+    public int place() {
+        return place;
+    }
+
+    public void setPlace(int place) {
+        this.place = place;
+    }
+
+    // Returns how many minutes the journey took
+    public int travelTo(int newPlace) {
+        MapSpot target = City.spotOf(newPlace);
+        int minutes = spot.minutesTo(target);
+        spot = target;
+        place = newPlace;
+        return minutes;
+    }
+}
+```
+
+#### EnemyAgent.java
+
+```java
+// The enemy agent starts at the hotel, their HQ, and sometimes goes back there.
+public class EnemyAgent {
+    private int place = City.HOTEL;
+    private int turnsWithYou;
+
+    public int place() {
+        return place;
+    }
+
+    public void setPlace(int place) {
+        this.place = place;
+    }
+
+    // How many turns in a row you have been in the same place as the agent
+    public int turnsWithYou() {
+        return turnsWithYou;
+    }
+
+    // Returns true if the agent is where you are
+    public boolean watch(int spyPlace) {
+        turnsWithYou = place == spyPlace ? turnsWithYou + 1 : 0;
+        return place == spyPlace;
+    }
+
+    public void goBackToHotel() {
+        place = City.HOTEL;
+    }
+}
+```
+
+#### Clock.java
+
+```java
+// The time of day, in whole hours and minutes.
+public class Clock {
+    private int hour;
+    private int minute;
+
+    public Clock(int startHour) {
+        this.hour = startHour;
+    }
+
+    public int hour() {
+        return hour;
+    }
+
+    public int minute() {
+        return minute;
+    }
+
+    // 10.25 means 25 past 10, the same way you type a meeting time
+    public double reading() {
+        return hour + minute / 100.0;
+    }
+
+    public void advance(int minutes) {
+        // Like the book, this only wraps once: a long WAIT can give 10.95
+        minute += minutes;
+        if (minute > 59) {
+            minute -= 60;
+            hour++;
+        }
+    }
+
+    // Like the book: 10.5 means 10.05
+    @Override
+    public String toString() {
+        return hour + "." + minute;
+    }
+}
+```
+
+#### Mission.java
+
+```java
+import java.util.List;
+import java.util.Random;
+
+// The secrets of this mission, and how far you have come.
+public class Mission {
+    private static final List<String> PASSWORDS =
+            List.of("CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO");
+
+    private final int lastFlightHour;
+    private final int contactHour;
+    private final int messagePlace;
+    private final int keyPlace;
+    private final int contactPlace;
+    private final String password;
+    private final int lockerNumber;
+
+    public boolean messageRead;
+    public boolean noteLeft;
+    public boolean contactWaiting;
+    public boolean contactHere;
+    public boolean hasKey;
+    public boolean hasCase;
+    public boolean contacted;
+
+    public String meetPlace = "";
+    public double meetTime;
+
+    public Mission(Random random, int startHour) {
+        lastFlightHour = random.nextInt(2) + 1 + 14;
+        contactHour = random.nextInt(2) + 1 + startHour;
+        messagePlace = random.nextInt(18) + 1;
+        keyPlace = random.nextInt(18) + 1;
+        contactPlace = random.nextInt(18) + 1;
+        password = PASSWORDS.get(random.nextInt(PASSWORDS.size()));
+        lockerNumber = random.nextInt(900) + 1 + 99;
+    }
+
+    public int lastFlightHour() { return lastFlightHour; }
+    public int contactHour() { return contactHour; }
+    public int messagePlace() { return messagePlace; }
+    public int keyPlace() { return keyPlace; }
+    public int contactPlace() { return contactPlace; }
+    public String password() { return password; }
+    public int lockerNumber() { return lockerNumber; }
+
+    // The contact waits a quarter of an hour (15 on the clock) from the meeting time
+    public boolean isMeetingNow(String placeName, double time) {
+        return placeName.equals(meetPlace) && meetTime <= time && meetTime + 0.15 > time;
+    }
+}
+```
+
+#### PlayerInput.java
+
+```java
+// The game only asks questions. Where the answers come from
+// (keyboard, test, AI player) is somebody else's problem.
+// Every method returns null when there is no more input.
+public interface PlayerInput {
+    String askText(String question);
+
+    Double askNumber(String question);
+
+    Integer askWholeNumber(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Locale;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public String askText(String question) {
+        System.out.println(question);
+        return readAnswer();
+    }
+
+    // Like BASIC: keep asking until the answer is a number
+    @Override
+    public Double askNumber(String question) {
+        System.out.println(question);
+        while (true) {
+            String answer = readAnswer();
+            if (answer == null) return null;
+            try {
+                double number = Double.parseDouble(answer);
+                if (Double.isFinite(number)) return number;
+            } catch (NumberFormatException e) {
+                // fall through to the re-ask below
+            }
+            System.out.println("? REDO FROM START");
+        }
+    }
+
+    @Override
+    public Integer askWholeNumber(String question) {
+        System.out.println(question);
+        while (true) {
+            String answer = readAnswer();
+            if (answer == null) return null;
+            try {
+                return Integer.parseInt(answer);
+            } catch (NumberFormatException e) {
+                System.out.println("? REDO FROM START");
+            }
+        }
+    }
+
+    private String readAnswer() {
+        System.out.print("? ");
+        System.out.flush();
+        if (!scanner.hasNextLine()) return null;
+        return scanner.nextLine().trim().toUpperCase(Locale.ROOT);
+    }
+}
+```
+
+#### GameOutcome.java
+
+```java
+public enum GameOutcome {
+    SUCCESS,
+    TOO_LATE,
+    CAPTURED,
+    NO_MORE_INPUT,
+}
+```
+
+</details>
+
+<details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
-#include <iostream>
-#include <string>
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
-#include <ctime>
-#include <algorithm>
+#include <iostream>
+#include <random>
+#include <sstream>
+#include <string>
 
-std::string locations[21] = { "", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
-    "PARK", "CAFE", "BANK", "CINEMA", "HOTEL", "CASINO", "TOWN SQUARE", "POST OFFICE",
-    "POLICE STATION", "FAIRGROUND", "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE" };
-std::string verbs[12] = { "", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP" };
-std::string passwords[6] = { "CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO" };
+using namespace std;
 
-int p, x, y, ep, u, nm, ne, mp, kp, cp, nl, h, m, fh, ch, dt;
-double uVal = 0, t1;
-int f[8] = {0};
-std::string s, b, password;
+const string PLACES[] = {
+    "", "AIRPORT", "BUS STOP", "BRIDGE", "CANAL", "CHURCH",
+    "PARK", "CAFE", "BANK", "CINEMA", "HOTEL",
+    "CASINO", "TOWN SQUARE", "POST OFFICE", "POLICE STATION", "FAIRGROUND",
+    "STATION", "TOWN HALL", "EMBASSY", "GARDENS", "CASTLE"
+};
+const string VERBS[] = {
+    "", "MOVE", "SAY", "EXAMINE", "READ", "OPEN", "FOLLOW", "WAIT", "LEAVE", "SEARCH", "TIME", "HELP"
+};
+const string PASSWORDS[] = { "CUSTARD", "KIPPER", "KOALA", "CRUMPET", "CROSSWORD", "KANGAROO" };
 
-int fna(int n) { return rand() % n + 1; }
+mt19937 rng(random_device{}());
 
-std::string upper(std::string str) {
-    std::transform(str.begin(), str.end(), str.begin(), ::toupper);
-    return str;
+// The same variables as the BASIC program
+int p, x, y, ep, ne, nm, h, m, dt, fh, ch, mp, kp, cp, nl;
+double u, t1;
+string meetPlace, message, password;
+int f[8]; // F(1) to F(7): flags for the mission
+
+int fna(int n) {
+    return uniform_int_distribution<int>(1, n)(rng);
 }
 
-void travel(int np) {
-    int ny = (np - 1) / 5;
-    int nx = np - 5 * ny;
-    int dx = std::abs(x - nx), dy = std::abs(y - ny);
-    x = nx; y = ny;
-    double d = std::sqrt((double)(dx * dx + dy * dy));
-    dt = (int)(5 * d);
+// INPUT: when the input runs out, the game ends quietly
+string askText() {
+    cout << "? " << flush;
+    string line;
+    if (!getline(cin, line)) exit(0);
+    size_t start = line.find_first_not_of(" \t\r");
+    size_t end = line.find_last_not_of(" \t\r");
+    line = (start == string::npos) ? "" : line.substr(start, end - start + 1);
+    for (char& c : line) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+    return line;
 }
 
-bool moveCmd() {
+double askNumber() {
     while (true) {
-        std::cout << "\nWHERE TO: ";
-        std::string n;
-        if (!std::getline(std::cin, n)) return true;
-        n = upper(n);
-        int np = 0;
-        for (int i = 1; i <= 20; i++)
-            if (n == locations[i]) np = i;
-        if (np == 0) continue;
-        travel(np);
-        p = np;
-        return false;
+        string text = askText();
+        istringstream in(text);
+        double number;
+        if (in >> number && in.eof() && isfinite(number)) return number;
+        cout << "? REDO FROM START" << endl;
     }
 }
 
-bool say() {
-    dt = 5;
-    std::cout << "\nSAY WHAT: ";
-    std::string q;
-    if (!std::getline(std::cin, q)) return true;
-    q = upper(q);
-    if (ep == p) { b = "YOU ATTRACTED THE ENEMY AGENT!"; return false; }
-    if (f[3] == 0) { b = "NOBODY HEARS YOU"; return false; }
-    if (q != password) { b = "CONTACT IGNORES YOU!"; return false; }
-    if (f[6] == 1) b = "YOU MADE CONTACT - HE TAKES THE CASE!";
-    f[7] = 1;
-    return false;
-}
-
-bool examine() {
-    dt = 5;
-    std::cout << "\nWHAT DO YOU WANT TO EXAMINE: ";
-    std::string q;
-    if (!std::getline(std::cin, q)) return true;
-    q = upper(q);
-    if (q == "CASE") b = "TOP SECRET!";
-    else if (q == "KEY") b = "A NUMBER - " + std::to_string(nl);
-    else b = "NOTHING SPECIAL!";
-    return false;
-}
-
-bool readMsg() {
-    if (p != mp || f[1] == 1) { b = "NOTHING TO READ!"; return false; }
-    b = "A WORD - '" + password + "'";
-    f[1] = 1;
-    return false;
-}
-
-bool openLocker() {
-    dt = 5;
-    if (p != 16) { b = "NOTHING TO OPEN"; return false; }
-    if (f[5] == 0) { b = "YOU HAVE NO KEY"; return false; }
-    std::cout << "\nWHAT NUMBER LOCKER: ";
-    std::string line;
-    if (!std::getline(std::cin, line)) return true;
-    int yn;
-    try { yn = std::stoi(line); } catch (...) { yn = -1; }
-    if (yn != nl) { b = "THE KEY DOES NOT FIT"; return false; }
-    b = "LOCKER IS OPEN - YOU HAVE THE CASE!";
-    f[6] = 1;
-    return false;
-}
-
-bool follow() {
-    dt = 5;
-    if (ep != p) { b = "FOLLOW WHO?"; return false; }
-    int np = fna(20);
-    travel(np);
-    p = np;
-    if (fna(10) > 8) p = kp;
-    if (fna(10) > 7) { b = "YOU LOST HIM AFTER A WHILE!"; return false; }
-    ep = p;
-    b = "YOU KEPT HIM IN SIGHT";
-    return false;
-}
-
-bool waitCmd() {
-    std::cout << "\nHOW MANY MINUTES: ";
-    std::string line;
-    if (!std::getline(std::cin, line)) return true;
-    try { dt = std::stoi(line); } catch (...) { dt = 0; }
-    return false;
-}
-
-bool leave() {
-    std::cout << "\nWHERE DO YOU WANT TO MEET: ";
-    std::string line;
-    if (!std::getline(std::cin, line)) return true;
-    s = upper(line);
-    std::cout << "\nWHAT TIME (HH.MM): ";
-    if (!std::getline(std::cin, line)) return true;
-    try { uVal = std::stod(line); } catch (...) { uVal = 0; }
-    if (p == cp && t1 < uVal && h < ch) f[2] = 1;
-    u = (int)uVal;
-    dt = 5;
-    return false;
-}
-
-bool search() {
-    b = "NOTHING HERE"; dt = 10;
-    if (p == kp) { b = "YOU FOUND A KEY"; f[5] = 1; }
-    return false;
-}
-
-bool timeCmd() {
-    dt = 0;
-    char buf[32];
-    snprintf(buf, sizeof(buf), "TIME IS NOW %d.%02d", h, m);
-    b = buf;
-    return false;
-}
-
-bool help() {
-    dt = 5;
-    if (uVal != 0) {
-        std::cout << "\nMEETING PLACE IS" << std::endl;
-        std::cout << s << " AT " << uVal << std::endl;
-    }
-    std::cout << "LAST FLIGHT LEAVES AT " << fh << ".00" << std::endl;
-    return false;
-}
-
-bool dispatch(int v) {
-    switch (v) {
-        case 1: return moveCmd();
-        case 2: return say();
-        case 3: return examine();
-        case 4: return readMsg();
-        case 5: return openLocker();
-        case 6: return follow();
-        case 7: return waitCmd();
-        case 8: return leave();
-        case 9: return search();
-        case 10: return timeCmd();
-        case 11: return help();
-        default: dt = 0; b = "PARDON?"; return false;
+int askWholeNumber() {
+    while (true) {
+        string text = askText();
+        istringstream in(text);
+        int number;
+        if (in >> number && in.eof()) return number;
+        cout << "? REDO FROM START" << endl;
     }
 }
 
-void win() {
-    std::cout << "\nWELL DONE. YOUR MISSION WAS A SUCCESS!" << std::endl;
-    int tl = (fh - h) * 60 - m;
-    int score = (int)((20.0 / nm + tl / 120.0) * 50);
-    std::cout << "\nYOUR SPY RATING IS " << score << std::endl;
+// Prints a number the way BASIC does: 12.3, not 12.30 or 12.0
+string basic(double n) {
+    ostringstream out;
+    out.precision(10);
+    out << n;
+    return out.str();
 }
 
-int main() {
-    srand(time(0));
-    p = 1; y = 0; x = 1;
+void lastFlight() {
+    cout << "LAST FLIGHT LEAVES" << endl;
+    cout << "AT " << fh << ".00" << endl;
+    cout << endl;
+    cout << "PRESS RETURN TO CONTINUE" << endl;
+    askText();
+}
+
+void setUp() {
     h = fna(2) + 8; m = 0;
     fh = fna(2) + 14;
     ch = fna(2) + h;
+    cout << "\x1b[2J\x1b[H";
+    cout << endl << endl;
+    ne = 0;
     mp = fna(18); kp = fna(18);
     ep = fna(18); cp = fna(18);
-    password = passwords[rand() % 6];
+    password = PASSWORDS[fna(6) - 1];
     nl = fna(900) + 99;
+    cout << "RENDEZVOUS" << endl;
+    cout << "==========" << endl;
+    cout << endl;
+    cout << "COLLECT MESSAGE FROM" << endl;
+    cout << "THE " << PLACES[mp] << endl;
+    cout << "CONTACT WILL COLLECT" << endl;
+    cout << "FROM THE " << PLACES[cp] << endl;
+    cout << "AT " << ch << ".00" << endl;
+    lastFlight();
+}
 
-    std::cout << "RENDEZVOUS" << std::endl;
-    std::cout << "===========\n" << std::endl;
-    std::cout << "COLLECT MESSAGE FROM THE " << locations[mp] << std::endl;
-    std::cout << "CONTACT WILL COLLECT FROM THE " << locations[cp] << std::endl;
-    std::cout << "AT " << ch << ".00" << std::endl;
-    std::cout << "LAST FLIGHT LEAVES AT " << fh << ".00" << std::endl;
-    std::cout << "\nPRESS RETURN TO CONTINUE";
-    std::string line;
-    if (!std::getline(std::cin, line)) return 0;
+// Distance on the 5 x 4 map decides how many minutes a journey takes
+void travel(int np) {
+    int ny = (np - 1) / 5;
+    int nx = np - 5 * ny;
+    int dx = abs(x - nx), dy = abs(y - ny);
+    x = nx; y = ny;
+    double d = sqrt(dx * dx + dy * dy);
+    dt = static_cast<int>(5 * d);
+}
+
+void move() {
+    int np = 0;
+    while (np == 0) {
+        cout << endl << "WHERE TO" << endl;
+        string place = askText();
+        for (int i = 1; i <= 20; i++)
+            if (place == PLACES[i]) np = i;
+    }
+    travel(np);
+    p = np;
+}
+
+void say() {
+    dt = 5;
+    cout << endl << "SAY WHAT" << endl;
+    string words = askText();
+    if (ep == p) { message = "YOU ATTRACTED THE ENEMY AGENT!"; return; }
+    if (f[3] == 0) { message = "NOBODY HEARS YOU"; return; }
+    if (words != password) { message = "CONTACT IGNORES YOU!"; return; }
+    if (f[6] == 1) message = "YOU MADE CONTACT - HE TAKES THE CASE!";
+    f[7] = 1;
+}
+
+void examine() {
+    dt = 5;
+    cout << endl << "WHAT DO YOU WANT TO EXAMINE" << endl;
+    string thing = askText();
+    if (thing == "CASE") { message = "TOP SECRET!"; return; }
+    if (thing == "KEY") { message = "A NUMBER - " + to_string(nl); return; }
+    message = "NOTHING SPECIAL!";
+}
+
+// Like the book, READ does not set the time it takes: the last one is used again
+void readMessage() {
+    if (p != mp || f[1] == 1) { message = "NOTHING TO READ!"; return; }
+    message = "A WORD - '" + password + "'";
+    f[1] = 1;
+}
+
+void openLocker() {
+    dt = 5;
+    if (p != 16) { message = "NOTHING TO OPEN"; return; }
+    if (f[5] == 0) { message = "YOU HAVE NO KEY"; return; }
+    cout << endl << "WHAT NUMBER LOCKER" << endl;
+    double number = askNumber();
+    if (nl != number) { message = "THE KEY DOES NOT FIT"; return; }
+    message = "LOCKER IS OPEN - YOU HAVE THE CASE!";
+    f[6] = 1;
+}
+
+void follow() {
+    dt = 5;
+    if (ep != p) { message = "FOLLOW WHO?"; return; }
+    int np = fna(20);
+    travel(np);
+    p = np;
+    if (fna(10) > 8) p = kp; // He leads you to the key
+    if (fna(10) > 7) { message = "YOU LOST HIM AFTER A WHILE!"; return; }
+    ep = p;
+    message = "YOU KEPT HIM IN SIGHT";
+}
+
+void waitMinutes() {
+    cout << endl << "HOW MANY MINUTES" << endl;
+    dt = askWholeNumber();
+}
+
+void leave() {
+    cout << endl << "WHERE DO YOU WANT TO MEET" << endl;
+    meetPlace = askText();
+    cout << endl << "WHAT TIME (HH.MM)" << endl;
+    u = askNumber();
+    if (p == cp && t1 < u && h < ch) f[2] = 1;
+    dt = 5;
+}
+
+void search() {
+    message = "NOTHING HERE";
+    dt = 10;
+    if (p == kp) { message = "YOU FOUND A KEY"; f[5] = 1; }
+}
+
+void timeNow() {
+    dt = 0;
+    message = "TIME IS NOW " + to_string(h) + "." + to_string(m);
+}
+
+void help() {
+    dt = 5;
+    if (u != 0) {
+        cout << endl << "MEETING PLACE IS" << endl;
+        cout << meetPlace << " AT " << basic(u) << endl;
+    }
+    lastFlight();
+}
+
+void success() {
+    cout << endl << "WELL DONE. YOUR MISSION WAS A SUCCESS!" << endl;
+    int timeLeft = (fh - h) * 60 - m;
+    int rating = static_cast<int>(floor((20.0 / nm + timeLeft / 120.0) * 50));
+    cout << endl << "YOUR SPY RATING" << endl;
+    cout << "IS " << rating << endl;
+}
+
+int main() {
+    setUp();
+    p = 1; y = 0; x = 1; ep = 10; // You start at the airport, the enemy at the hotel
+    u = 0; nm = 0;
 
     while (true) {
-        std::cout << "\nRENDEZVOUS" << std::endl;
-        std::cout << "===========" << std::endl;
+        cout << "\x1b[2J\x1b[H"; // CLS
+        cout << endl << "RENDEZVOUS" << endl << "==========" << endl;
         nm++;
-        std::cout << std::endl;
-        std::cout << b << std::endl;
-        b = "";
-        std::cout << "\nYOU ARE AT THE " << locations[p] << std::endl;
+        cout << endl << endl << message << endl << endl << endl;
+        cout << "YOU ARE AT THE " << PLACES[p] << endl;
 
-        if (ep == p) { std::cout << "ENEMY AGENT IS HERE" << std::endl; ne++; }
-        else ne = 0;
-
-        if (p == mp && f[1] == 0) std::cout << "MESSAGE FOR YOU HERE" << std::endl;
+        if (ep == p) { cout << "ENEMY AGENT IS HERE" << endl; ne++; }
+        if (ep != p) ne = 0;
+        if (p == mp && f[1] == 0) cout << "MESSAGE FOR YOU HERE" << endl;
 
         f[3] = 0;
         t1 = h + m / 100.0;
-        if (f[4] == 1 && locations[p] == s && u <= t1 && u + 0.15 > t1) {
-            std::cout << "CONTACT IS HERE" << std::endl;
+        if (f[4] == 1 && PLACES[p] == meetPlace && u <= t1 && u + 0.15 > t1) {
+            cout << "CONTACT IS HERE" << endl;
             f[3] = 1;
         }
 
-        if (p == 1 && h < fh && f[7] == 1) { win(); return 0; }
+        if (p == 1 && h < fh && f[7] == 1) { success(); return 0; }
 
-        std::cout << "\nWHAT NEXT: ";
-        if (!std::getline(std::cin, line)) return 0;
-        std::string input = upper(line);
+        cout << endl << endl << "WHAT NEXT" << endl;
+        message = "";
+        string command = askText();
 
         int v = 0;
         for (int i = 1; i <= 11; i++)
-            if (input == verbs[i]) v = i;
+            if (command == VERBS[i]) v = i;
         if (v == 0) v = 12;
 
-        if (ne == 3 && fna(10) > 3 && v != 1) { b = "ENEMY AGENT SEES YOU!"; continue; }
-        if (ne == 4) { std::cout << "YOU ARE CAPTURED!" << std::endl; return 0; }
+        if (ne == 3 && fna(10) > 3 && v != 1) { message = "ENEMY AGENT SEES YOU!"; continue; }
+        if (ne == 4) { cout << "YOU ARE CAPTURED!" << endl; return 0; }
 
-        if (dispatch(v)) return 0;
+        switch (v) {
+            case 1: move(); break;
+            case 2: say(); break;
+            case 3: examine(); break;
+            case 4: readMessage(); break;
+            case 5: openLocker(); break;
+            case 6: follow(); break;
+            case 7: waitMinutes(); break;
+            case 8: leave(); break;
+            case 9: search(); break;
+            case 10: timeNow(); break;
+            case 11: help(); break;
+            default: dt = 0; message = "PARDON?"; break;
+        }
 
         m += dt;
         if (m > 59) { m -= 60; h++; }
         if (f[2] == 1 && h >= ch) f[4] = 1;
-        if (h == fh) { std::cout << "TOO LATE" << std::endl; return 0; }
+        if (h == fh) { cout << "TOO LATE " << endl; return 0; }
         if (fna(10) > 9) ep = 10;
     }
 }
@@ -1255,7 +2628,29 @@ int main() {
 
 ## Explanation
 
-A full spy mission: find the key by tailing an enemy agent from his hideout, open the station locker to get the case, read the message that reveals the password, leave word for your contact telling him where and when to meet you, say the password when he's actually there, and make it back to the airport before the last flight — all while managing the clock and staying out of the enemy agent's way. Your final spy rating rewards doing it in fewer moves with more time to spare.
+A full spy mission: find the key by tailing an enemy agent from his hideout at the Hotel, open the station locker to get the case, read the message that reveals the password, leave word for your contact telling him where and when to meet you, say the password when he's actually there, and make it back to the airport before the last flight, all while managing the clock and staying out of the enemy agent's way. Your final spy rating rewards doing it in fewer moves with more time to spare.
+
+How the game works under the hood:
+
+- **The map** is a grid, five places across and four down. A trip takes five minutes per square, measured in a straight line (`INT(5 * distance)`).
+- **The clock** is kept as hours `H` and minutes `M`. The time you type for a meeting, `10.30`, is compared as `H + M / 100`, and the contact waits 15 minutes (`0.15`) after it.
+- **The enemy agent** stays at the Hotel until you `FOLLOW` him, and goes back there now and then. Stay with him three turns and he may spot you, four and you are captured.
+- **Every command** sets how many minutes it took. `READ` never sets it, so it takes as long as your last command did, just like in the book.
+
+Quirks kept from the book, on purpose:
+
+- `SAY` with the right password lets you win even if you don't have the case.
+- `EXAMINE KEY` gives you the locker number even if you haven't found the key.
+- `TIME` prints minutes without padding, so 10:05 shows as `10.5`.
+- A very long `WAIT` only wraps the minutes once, so the clock can show `10.95`.
+
+Where the conversions differ from the 1980s listing, to behave nicely on a modern computer:
+
+- `WAIT` takes whole minutes only.
+- Typing anything but a number gives `? REDO FROM START`, as BASIC does, instead of crashing.
+- Your answers are turned to upper case, so `move` works as well as `MOVE`.
+- `PRESS RETURN TO CONTINUE` waits for Enter.
+- When the input ends, the game quits quietly.
 
 ## Challenges
 
