@@ -61,14 +61,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Supersonic Bomber, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames22.png)  
-![Supersonic Bomber, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames23.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -240,60 +232,6 @@ public class SupersonicBomber {
         System.out.println("Final Score: " + score + " out of 10");
         scanner.close();
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	fmt.Println("Supersonic Bomber")
-	score := 0
-
-	for round := 1; round <= 10; round++ {
-		targets := make([]int, 5)
-		for i := range targets {
-			targets[i] = rand.Intn(10) + 1
-		}
-
-		maxIndex := 0
-		for i, v := range targets {
-			if v > targets[maxIndex] {
-				maxIndex = i
-			}
-		}
-
-		fmt.Println("Targets:")
-		for i, v := range targets {
-			fmt.Printf("Target %d: %d\n", i+1, v)
-		}
-
-		fmt.Print("Select a target (1-5): ")
-		var choice int
-		fmt.Scan(&choice)
-		choice--
-
-		if choice == maxIndex {
-			fmt.Println("Correct! Highest population hit.")
-			score++
-		} else {
-			fmt.Println("Incorrect. You missed the highest population.")
-		}
-	}
-
-	fmt.Printf("Final Score: %d out of 10\n", score)
 }
 ```
 
