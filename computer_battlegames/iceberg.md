@@ -12,17 +12,17 @@ Your hull is badly damaged and you have no time to speak of. As you limp slowly 
 
 ```plaintext
 start
-initialize grid and set positions for ship, enemy, and icebergs
-for each turn:
-    display grid
-    get player move (north, south, east, west)
-    update ship position
-    check for collisions with icebergs or the enemy
-    if collision:
-        end game with failure message
-    update enemy position
-    if player escapes:
-        display success message and end game
+place 4 to 11 icebergs at random on an 8x8 sea
+place the enemy ship and your ship on free squares
+repeat:
+    display the sea
+    get your move (N, S, E or W, anything else means stay)
+    move your ship one square, but not off the edge
+    if you sailed into the enemy: you've been caught, end
+    if you sailed into an iceberg: you've hit an iceberg, end
+    move the enemy one square straight towards you (diagonals too)
+    if the enemy reached you: you've been caught, end
+    if the enemy hit an iceberg: you're safe, end
 end
 ```
 
@@ -30,17 +30,18 @@ end
 
 ```mermaid
 graph TD
-    Start --> Initialize[Initialize grid and positions]
-    Initialize --> TurnLoop[FOR each turn]
-    TurnLoop --> DisplayGrid[Display grid]
-    DisplayGrid --> GetMove[Get player move]
-    GetMove --> UpdatePlayer[Update player position]
-    UpdatePlayer --> CheckCollision{Collision with iceberg or enemy?}
-    CheckCollision -->|Yes| EndGame[End game with failure message]
-    CheckCollision -->|No| UpdateEnemy[Update enemy position]
-    UpdateEnemy --> Escape{Player escaped?}
-    Escape -->|Yes| Success[Display success message]
-    Escape -->|No| TurnLoop
+    Start --> Initialize[Place icebergs, enemy and you]
+    Initialize --> DisplayGrid[Display the sea]
+    DisplayGrid --> GetMove[Get your move]
+    GetMove --> UpdatePlayer[Move your ship]
+    UpdatePlayer --> CheckCollision{Hit the enemy or an iceberg?}
+    CheckCollision -->|Yes| EndGame[Caught or sunk]
+    CheckCollision -->|No| UpdateEnemy[Enemy steers towards you]
+    UpdateEnemy --> EnemyCheck{Enemy reached you?}
+    EnemyCheck -->|Yes| EndGame
+    EnemyCheck -->|No| EnemyIce{Enemy hit an iceberg?}
+    EnemyIce -->|Yes| Success[You're safe]
+    EnemyIce -->|No| DisplayGrid
     Success --> End
     EndGame --> End
 ```
@@ -49,47 +50,48 @@ graph TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 PRINT "ICEBERG"
 20 DIM B(8,8)
-30 LET N=INT(RND*4)+4
+30 LET N=INT(RND*8+4)
 40 FOR I=1 TO N
-50 LET B(INT(RND*8)+1, INT(RND*8)+1)=23
+50 LET B(INT(RND*8+1),INT(RND*8+1))=23
 60 NEXT I
-70 LET SX=INT(RND*8)+1
-80 LET SY=INT(RND*8)+1
+70 LET SX=INT(RND*8+1)
+80 LET SY=INT(RND*8+1)
 90 IF B(SX,SY)<>0 THEN GOTO 70
 100 LET B(SX,SY)=63
-110 LET YX=INT(RND*8)+1
-120 LET YY=INT(RND*8)+1
+110 LET YX=INT(RND*8+1)
+120 LET YY=INT(RND*8+1)
 130 IF B(YX,YY)<>0 THEN GOTO 110
 140 LET B(YX,YY)=62
 150 CLS
 160 FOR Y=1 TO 8
 170 FOR X=1 TO 8
-180 IF B(X,Y)>0 THEN GOTO 210
+180 IF B(X,Y)=0 THEN GOTO 210
 190 PRINT CHR$(B(X,Y));
 200 GOTO 220
-210 PRINT " ";
-220 NEXT X
-230 PRINT
-240 NEXT Y
-250 INPUT D$
+210 PRINT ".";
+220 PRINT " ";
+230 NEXT X
+240 PRINT
+250 NEXT Y
 260 LET B(YX,YY)=0
 270 PRINT "DIRECTION (N,S,E,W) "
 280 INPUT D$
-290 LET YY=YY+(D$="S" AND YY<8)
-300 LET YY=YY-(D$="N" AND YY>1)
-310 LET YX=YX+(D$="E" AND YX<8)
-320 LET YX=YX-(D$="W" AND YX>1)
+290 LET YY=YY+(D$="S" AND YY<>8)
+300 LET YY=YY-(D$="N" AND YY<>1)
+310 LET YX=YX+(D$="E" AND YX<>8)
+320 LET YX=YX-(D$="W" AND YX<>1)
 330 IF B(YX,YY)=63 THEN GOTO 500
 340 IF B(YX,YY)=23 THEN GOTO 600
-350 LET B(SX,SY)=42
+350 LET B(YX,YY)=62
 360 LET B(SX,SY)=0
 370 LET SX=SX+SGN(YX-SX)
 380 LET SY=SY+SGN(YY-SY)
-390 IF B(SX,SY)=42 THEN GOTO 500
+390 IF B(SX,SY)=62 THEN GOTO 500
 400 IF B(SX,SY)=23 THEN GOTO 700
 410 LET B(SX,SY)=63
 420 GOTO 150
@@ -105,91 +107,326 @@ graph TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
 
 class Iceberg
 {
+    const int Size = 8;
+    const char Empty = '\0';
+    const char IcebergMark = '*';
+    const char EnemyShip = 'Z';
+    const char YourShip = 'Y';
+
     static void Main()
+    {
+        Random random = new Random();
+        char[,] sea = new char[Size, Size];
+
+        Console.WriteLine("Iceberg");
+
+        // 4 to 11 icebergs (two can land on the same square)
+        int icebergs = random.Next(4, 12);
+        for (int i = 0; i < icebergs; i++)
+            sea[random.Next(Size), random.Next(Size)] = IcebergMark;
+
+        int enemyX, enemyY;
+        do
+        {
+            enemyX = random.Next(Size);
+            enemyY = random.Next(Size);
+        } while (sea[enemyX, enemyY] != Empty);
+        sea[enemyX, enemyY] = EnemyShip;
+
+        int youX, youY;
+        do
+        {
+            youX = random.Next(Size);
+            youY = random.Next(Size);
+        } while (sea[youX, youY] != Empty);
+        sea[youX, youY] = YourShip;
+
+        while (true)
+        {
+            Console.WriteLine();
+            for (int y = 0; y < Size; y++)
+            {
+                for (int x = 0; x < Size; x++)
+                    Console.Write(sea[x, y] == Empty ? ". " : $"{sea[x, y]} ");
+                Console.WriteLine();
+            }
+
+            sea[youX, youY] = Empty;
+
+            Console.Write("Direction (N,S,E,W)? ");
+            string? line = Console.ReadLine();
+            if (line is null) return; // No more input: give up quietly
+
+            // Anything else than N, S, E or W means you stay where you are
+            string direction = line.Trim().ToUpper();
+            if (direction == "S" && youY < Size - 1) youY++;
+            if (direction == "N" && youY > 0) youY--;
+            if (direction == "E" && youX < Size - 1) youX++;
+            if (direction == "W" && youX > 0) youX--;
+
+            if (sea[youX, youY] == EnemyShip)
+            {
+                Console.WriteLine("You've been caught");
+                return;
+            }
+            if (sea[youX, youY] == IcebergMark)
+            {
+                Console.WriteLine("You've hit an iceberg");
+                return;
+            }
+            sea[youX, youY] = YourShip;
+
+            // The enemy steers one square straight towards you, diagonals included
+            sea[enemyX, enemyY] = Empty;
+            enemyX += Math.Sign(youX - enemyX);
+            enemyY += Math.Sign(youY - enemyY);
+
+            if (sea[enemyX, enemyY] == YourShip)
+            {
+                Console.WriteLine("You've been caught");
+                return;
+            }
+            if (sea[enemyX, enemyY] == IcebergMark)
+            {
+                Console.WriteLine("You're safe - he's hit one");
+                return;
+            }
+            sea[enemyX, enemyY] = EnemyShip;
+        }
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `Sea` knows where the icebergs and ships are and enforces the rules, `Position` knows how to take one step, and `IcebergGame` takes turns. The keyboard hides behind `IPlayerInput`. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same sea.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same sea: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new IcebergGame(Sea.Generate(random), new ConsoleInput());
+game.Run();
+```
+
+#### IcebergGame.cs
+
+```csharp
+// The game loop: you move, then the enemy steers towards you.
+public class IcebergGame(Sea sea, IPlayerInput input)
+{
+    public void Run()
     {
         Console.WriteLine("Iceberg");
 
-        char[,] grid = new char[8, 8];
-        Random random = new Random();
-
-        int playerX = random.Next(0, 8);
-        int playerY = random.Next(0, 8);
-        int enemyX = random.Next(0, 8);
-        int enemyY = random.Next(0, 8);
-
-        // Add icebergs
-        int[,] icebergs = new int[8, 8];
-        for (int i = 0; i < 4; i++)
+        GameOutcome outcome = GameOutcome.StillSailing;
+        while (outcome == GameOutcome.StillSailing)
         {
-            int x, y;
-            do
-            {
-                x = random.Next(0, 8);
-                y = random.Next(0, 8);
-            } while (icebergs[x, y] == 1 || (x == playerX && y == playerY) || (x == enemyX && y == enemyY));
-            icebergs[x, y] = 1;
+            Console.WriteLine();
+            Console.Write(sea.Draw());
+
+            Direction? direction = input.AskForDirection("Direction (N,S,E,W)?");
+            if (direction is null) return; // No more input: give up quietly
+
+            outcome = sea.MoveYou(direction.Value);
+            if (outcome == GameOutcome.StillSailing)
+                outcome = sea.MoveEnemy();
         }
 
-        for (int i = 0; i < 10; i++)
-        {
-            Console.Clear();
-            DisplayGrid(grid, playerX, playerY, enemyX, enemyY, icebergs);
-
-            Console.Write("Move (N/S/E/W): ");
-            char move = char.ToUpper(Console.ReadKey().KeyChar);
-
-            switch (move)
-            {
-                case 'N': playerX = Math.Max(0, playerX - 1); break;
-                case 'S': playerX = Math.Min(7, playerX + 1); break;
-                case 'E': playerY = Math.Min(7, playerY + 1); break;
-                case 'W': playerY = Math.Max(0, playerY - 1); break;
-            }
-
-            if (icebergs[playerX, playerY] == 1)
-            {
-                Console.WriteLine("You hit an iceberg!");
-                return;
-            }
-
-            if (playerX == enemyX && playerY == enemyY)
-            {
-                Console.WriteLine("You've been caught!");
-                return;
-            }
-
-            enemyX = Math.Max(0, Math.Min(7, enemyX + random.Next(-1, 2)));
-            enemyY = Math.Max(0, Math.Min(7, enemyY + random.Next(-1, 2)));
-
-            if (icebergs[enemyX, enemyY] == 1)
-            {
-                Console.WriteLine("Enemy hit an iceberg! You're safe!");
-                return;
-            }
-        }
-
-        Console.WriteLine("You escaped!");
+        Console.WriteLine(Describe(outcome));
     }
 
-    static void DisplayGrid(char[,] grid, int playerX, int playerY, int enemyX, int enemyY, int[,] icebergs)
+    private static string Describe(GameOutcome outcome) => outcome switch
     {
-        for (int x = 0; x < 8; x++)
+        GameOutcome.Caught => "You've been caught",
+        GameOutcome.HitIceberg => "You've hit an iceberg",
+        GameOutcome.EnemyHitIceberg => "You're safe - he's hit one",
+        _ => "",
+    };
+}
+```
+
+#### Sea.cs
+
+```csharp
+// The 8x8 sea: where the icebergs are, and where the two ships sail.
+public class Sea
+{
+    public const int Size = 8;
+
+    private readonly HashSet<Position> icebergs;
+    private Position you;
+    private Position enemy;
+
+    private Sea(HashSet<Position> icebergs, Position you, Position enemy)
+    {
+        this.icebergs = icebergs;
+        this.you = you;
+        this.enemy = enemy;
+    }
+
+    public static Sea Generate(Random random)
+    {
+        // 4 to 11 icebergs (two can land on the same square)
+        var icebergs = new HashSet<Position>();
+        int count = random.Next(4, 12);
+        for (int i = 0; i < count; i++)
+            icebergs.Add(Position.RandomSquare(random, Size));
+
+        Position enemy = FreeSquare(random, icebergs);
+        Position you = FreeSquare(random, icebergs, enemy);
+        return new Sea(icebergs, you, enemy);
+    }
+
+    private static Position FreeSquare(Random random, HashSet<Position> icebergs, params Position[] taken)
+    {
+        while (true)
         {
-            for (int y = 0; y < 8; y++)
-            {
-                if (x == playerX && y == playerY) Console.Write("P ");
-                else if (x == enemyX && y == enemyY) Console.Write("E ");
-                else if (icebergs[x, y] == 1) Console.Write("I ");
-                else Console.Write(". ");
-            }
-            Console.WriteLine();
+            Position square = Position.RandomSquare(random, Size);
+            if (!icebergs.Contains(square) && !taken.Contains(square))
+                return square;
         }
+    }
+
+    public GameOutcome MoveYou(Direction direction)
+    {
+        you = you.Step(direction, Size);
+
+        if (you == enemy) return GameOutcome.Caught;
+        if (icebergs.Contains(you)) return GameOutcome.HitIceberg;
+        return GameOutcome.StillSailing;
+    }
+
+    public GameOutcome MoveEnemy()
+    {
+        // The enemy steers one square straight towards you, diagonals included
+        enemy = enemy.StepTowards(you);
+
+        if (enemy == you) return GameOutcome.Caught;
+        if (icebergs.Contains(enemy)) return GameOutcome.EnemyHitIceberg;
+        return GameOutcome.StillSailing;
+    }
+
+    public string Draw()
+    {
+        var picture = new System.Text.StringBuilder();
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+                picture.Append(SymbolAt(new Position(x, y))).Append(' ');
+            picture.AppendLine();
+        }
+        return picture.ToString();
+    }
+
+    private char SymbolAt(Position square)
+    {
+        if (square == you) return 'Y';
+        if (square == enemy) return 'Z';
+        if (icebergs.Contains(square)) return '*';
+        return '.';
+    }
+}
+```
+
+#### Position.cs
+
+```csharp
+// A square on the sea. Records compare by value, so two positions
+// with the same X and Y are equal.
+public readonly record struct Position(int X, int Y)
+{
+    public static Position RandomSquare(Random random, int size) =>
+        new(random.Next(size), random.Next(size));
+
+    // Steering into the edge of the map means you stay put
+    public Position Step(Direction direction, int size) => direction switch
+    {
+        Direction.North when Y > 0 => this with { Y = Y - 1 },
+        Direction.South when Y < size - 1 => this with { Y = Y + 1 },
+        Direction.West when X > 0 => this with { X = X - 1 },
+        Direction.East when X < size - 1 => this with { X = X + 1 },
+        _ => this,
+    };
+
+    public Position StepTowards(Position target) =>
+        new(X + Math.Sign(target.X - X), Y + Math.Sign(target.Y - Y));
+}
+```
+
+#### Direction.cs
+
+```csharp
+public enum Direction
+{
+    North,
+    South,
+    East,
+    West,
+    Stay, // Anything else than N, S, E or W
+}
+```
+
+#### GameOutcome.cs
+
+```csharp
+public enum GameOutcome
+{
+    StillSailing,
+    Caught,
+    HitIceberg,
+    EnemyHitIceberg,
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "which way?". Where the answer comes from
+// (keyboard, test, a seasick robot) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    Direction? AskForDirection(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public Direction? AskForDirection(string question)
+    {
+        Console.Write($"{question} ");
+        string? answer = Console.ReadLine();
+
+        if (answer is null)
+            return null;
+
+        return answer.Trim().ToUpper() switch
+        {
+            "N" => Direction.North,
+            "S" => Direction.South,
+            "E" => Direction.East,
+            "W" => Direction.West,
+            _ => Direction.Stay,
+        };
     }
 }
 ```
@@ -198,138 +435,409 @@ class Iceberg
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
 
+SIZE = 8
+EMPTY = ""
+ICEBERG = "*"
+ENEMY_SHIP = "Z"
+YOUR_SHIP = "Y"
+
+sea = [[EMPTY] * SIZE for _ in range(SIZE)]  # sea[x][y]
+
 print("Iceberg")
-grid_size = 8
-player = [random.randint(0, grid_size - 1), random.randint(0, grid_size - 1)]
-enemy = [random.randint(0, grid_size - 1), random.randint(0, grid_size - 1)]
-icebergs = set()
 
-# Place icebergs
-for _ in range(4):
-    while True:
-        iceberg = (random.randint(0, grid_size - 1), random.randint(0, grid_size - 1))
-        if iceberg not in icebergs and iceberg != tuple(player) and iceberg != tuple(enemy):
-            icebergs.add(iceberg)
-            break
+# 4 to 11 icebergs (two can land on the same square)
+for _ in range(random.randint(4, 11)):
+    sea[random.randrange(SIZE)][random.randrange(SIZE)] = ICEBERG
 
-for turn in range(10):
-    for x in range(grid_size):
-        for y in range(grid_size):
-            if [x, y] == player:
-                print("P", end=" ")
-            elif [x, y] == enemy:
-                print("E", end=" ")
-            elif (x, y) in icebergs:
-                print("I", end=" ")
-            else:
-                print(".", end=" ")
-        print()
-
-    move = input("Move (N/S/E/W): ").upper()
-    if move == 'N': player[0] = max(0, player[0] - 1)
-    elif move == 'S': player[0] = min(grid_size - 1, player[0] + 1)
-    elif move == 'E': player[1] = min(grid_size - 1, player[1] + 1)
-    elif move == 'W': player[1] = max(0, player[1] - 1)
-
-    if tuple(player) in icebergs:
-        print("You hit an iceberg!")
+while True:
+    enemy_x, enemy_y = random.randrange(SIZE), random.randrange(SIZE)
+    if sea[enemy_x][enemy_y] == EMPTY:
         break
+sea[enemy_x][enemy_y] = ENEMY_SHIP
 
-    if player == enemy:
-        print("You've been caught!")
+while True:
+    you_x, you_y = random.randrange(SIZE), random.randrange(SIZE)
+    if sea[you_x][you_y] == EMPTY:
         break
+sea[you_x][you_y] = YOUR_SHIP
 
-    enemy = [max(0, min(grid_size - 1, enemy[0] + random.randint(-1, 1))), max(0, min(grid_size - 1, enemy[1] + random.randint(-1, 1)))]
 
-    if tuple(enemy) in icebergs:
-        print("Enemy hit an iceberg! You're safe!")
+def sign(n):
+    return (n > 0) - (n < 0)
+
+
+while True:
+    print()
+    for y in range(SIZE):
+        print(" ".join(sea[x][y] or "." for x in range(SIZE)) + " ")
+
+    sea[you_x][you_y] = EMPTY
+
+    try:
+        direction = input("Direction (N,S,E,W)? ").strip().upper()
+    except EOFError:
+        break  # No more input: give up quietly
+
+    # Anything else than N, S, E or W means you stay where you are
+    if direction == "S" and you_y < SIZE - 1: you_y += 1
+    if direction == "N" and you_y > 0: you_y -= 1
+    if direction == "E" and you_x < SIZE - 1: you_x += 1
+    if direction == "W" and you_x > 0: you_x -= 1
+
+    if sea[you_x][you_y] == ENEMY_SHIP:
+        print("You've been caught")
         break
+    if sea[you_x][you_y] == ICEBERG:
+        print("You've hit an iceberg")
+        break
+    sea[you_x][you_y] = YOUR_SHIP
 
-else:
-    print("You escaped!")
+    # The enemy steers one square straight towards you, diagonals included
+    sea[enemy_x][enemy_y] = EMPTY
+    enemy_x += sign(you_x - enemy_x)
+    enemy_y += sign(you_y - enemy_y)
+
+    if sea[enemy_x][enemy_y] == YOUR_SHIP:
+        print("You've been caught")
+        break
+    if sea[enemy_x][enemy_y] == ICEBERG:
+        print("You're safe - he's hit one")
+        break
+    sea[enemy_x][enemy_y] = ENEMY_SHIP
 ```
 
 </details>
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
 import java.util.Scanner;
-import java.util.HashSet;
 
 public class Iceberg {
+    static final int SIZE = 8;
+    static final char EMPTY = '\0';
+    static final char ICEBERG = '*';
+    static final char ENEMY_SHIP = 'Z';
+    static final char YOUR_SHIP = 'Y';
+
     public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
         Random random = new Random();
+        Scanner scanner = new Scanner(System.in);
+        char[][] sea = new char[SIZE][SIZE];
 
-        int gridSize = 8;
-        int playerX = random.nextInt(gridSize);
-        int playerY = random.nextInt(gridSize);
-        int enemyX = random.nextInt(gridSize);
-        int enemyY = random.nextInt(gridSize);
+        System.out.println("Iceberg");
 
-        HashSet<String> icebergs = new HashSet<>();
-        for (int i = 0; i < 4; i++) {
-            int x, y;
-            do {
-                x = random.nextInt(gridSize);
-                y = random.nextInt(gridSize);
-            } while (icebergs.contains(x + "," + y) || (x == playerX && y == playerY) || (x == enemyX && y == enemyY));
-            icebergs.add(x + "," + y);
-        }
+        // 4 to 11 icebergs (two can land on the same square)
+        int icebergs = random.nextInt(4, 12);
+        for (int i = 0; i < icebergs; i++)
+            sea[random.nextInt(SIZE)][random.nextInt(SIZE)] = ICEBERG;
 
-        for (int turn = 0; turn < 10; turn++) {
-            for (int x = 0; x < gridSize; x++) {
-                for (int y = 0; y < gridSize; y++) {
-                    if (x == playerX && y == playerY) {
-                        System.out.print("P ");
-                    } else if (x == enemyX && y == enemyY) {
-                        System.out.print("E ");
-                    } else if (icebergs.contains(x + "," + y)) {
-                        System.out.print("I ");
-                    } else {
-                        System.out.print(". ");
-                    }
-                }
+        int enemyX, enemyY;
+        do {
+            enemyX = random.nextInt(SIZE);
+            enemyY = random.nextInt(SIZE);
+        } while (sea[enemyX][enemyY] != EMPTY);
+        sea[enemyX][enemyY] = ENEMY_SHIP;
+
+        int youX, youY;
+        do {
+            youX = random.nextInt(SIZE);
+            youY = random.nextInt(SIZE);
+        } while (sea[youX][youY] != EMPTY);
+        sea[youX][youY] = YOUR_SHIP;
+
+        while (true) {
+            System.out.println();
+            for (int y = 0; y < SIZE; y++) {
+                for (int x = 0; x < SIZE; x++)
+                    System.out.print(sea[x][y] == EMPTY ? ". " : sea[x][y] + " ");
                 System.out.println();
             }
 
-            System.out.print("Move (N/S/E/W): ");
-            char move = scanner.next().toUpperCase().charAt(0);
+            sea[youX][youY] = EMPTY;
 
-            switch (move) {
-                case 'N': playerX = Math.max(0, playerX - 1); break;
-                case 'S': playerX = Math.min(gridSize - 1, playerX + 1); break;
-                case 'E': playerY = Math.min(gridSize - 1, playerY + 1); break;
-                case 'W': playerY = Math.max(0, playerY - 1); break;
+            System.out.print("Direction (N,S,E,W)? ");
+            if (!scanner.hasNextLine()) return; // No more input: give up quietly
+
+            // Anything else than N, S, E or W means you stay where you are
+            String direction = scanner.nextLine().trim().toUpperCase();
+            if (direction.equals("S") && youY < SIZE - 1) youY++;
+            if (direction.equals("N") && youY > 0) youY--;
+            if (direction.equals("E") && youX < SIZE - 1) youX++;
+            if (direction.equals("W") && youX > 0) youX--;
+
+            if (sea[youX][youY] == ENEMY_SHIP) {
+                System.out.println("You've been caught");
+                return;
             }
-
-            if (icebergs.contains(playerX + "," + playerY)) {
-                System.out.println("You hit an iceberg!");
-                break;
+            if (sea[youX][youY] == ICEBERG) {
+                System.out.println("You've hit an iceberg");
+                return;
             }
+            sea[youX][youY] = YOUR_SHIP;
 
-            if (playerX == enemyX && playerY == enemyY) {
-                System.out.println("You've been caught!");
-                break;
+            // The enemy steers one square straight towards you, diagonals included
+            sea[enemyX][enemyY] = EMPTY;
+            enemyX += Integer.signum(youX - enemyX);
+            enemyY += Integer.signum(youY - enemyY);
+
+            if (sea[enemyX][enemyY] == YOUR_SHIP) {
+                System.out.println("You've been caught");
+                return;
             }
-
-            enemyX = Math.max(0, Math.min(gridSize - 1, enemyX + random.nextInt(3) - 1));
-            enemyY = Math.max(0, Math.min(gridSize - 1, enemyY + random.nextInt(3) - 1));
-
-            if (icebergs.contains(enemyX + "," + enemyY)) {
-                System.out.println("Enemy hit an iceberg! You're safe!");
-                break;
+            if (sea[enemyX][enemyY] == ICEBERG) {
+                System.out.println("You're safe - he's hit one");
+                return;
             }
+            sea[enemyX][enemyY] = ENEMY_SHIP;
+        }
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same sea.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same sea: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        IcebergGame game = new IcebergGame(Sea.generate(random), new ConsoleInput());
+        game.run();
+    }
+}
+```
+
+#### IcebergGame.java
+
+```java
+import java.util.Optional;
+
+// The game loop: you move, then the enemy steers towards you.
+public class IcebergGame {
+    private final Sea sea;
+    private final PlayerInput input;
+
+    public IcebergGame(Sea sea, PlayerInput input) {
+        this.sea = sea;
+        this.input = input;
+    }
+
+    public void run() {
+        System.out.println("Iceberg");
+
+        GameOutcome outcome = GameOutcome.STILL_SAILING;
+        while (outcome == GameOutcome.STILL_SAILING) {
+            System.out.println();
+            System.out.print(sea.draw());
+
+            Optional<Direction> direction = input.askForDirection("Direction (N,S,E,W)?");
+            if (direction.isEmpty()) return; // No more input: give up quietly
+
+            outcome = sea.moveYou(direction.get());
+            if (outcome == GameOutcome.STILL_SAILING)
+                outcome = sea.moveEnemy();
         }
 
-        scanner.close();
+        System.out.println(describe(outcome));
+    }
+
+    private static String describe(GameOutcome outcome) {
+        return switch (outcome) {
+            case CAUGHT -> "You've been caught";
+            case HIT_ICEBERG -> "You've hit an iceberg";
+            case ENEMY_HIT_ICEBERG -> "You're safe - he's hit one";
+            case STILL_SAILING -> "";
+        };
+    }
+}
+```
+
+#### Sea.java
+
+```java
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
+
+// The 8x8 sea: where the icebergs are, and where the two ships sail.
+public class Sea {
+    public static final int SIZE = 8;
+
+    private final Set<Position> icebergs;
+    private Position you;
+    private Position enemy;
+
+    private Sea(Set<Position> icebergs, Position you, Position enemy) {
+        this.icebergs = icebergs;
+        this.you = you;
+        this.enemy = enemy;
+    }
+
+    public static Sea generate(Random random) {
+        // 4 to 11 icebergs (two can land on the same square)
+        Set<Position> icebergs = new HashSet<>();
+        int count = random.nextInt(4, 12);
+        for (int i = 0; i < count; i++)
+            icebergs.add(Position.randomSquare(random, SIZE));
+
+        Position enemy = freeSquare(random, icebergs, null);
+        Position you = freeSquare(random, icebergs, enemy);
+        return new Sea(icebergs, you, enemy);
+    }
+
+    private static Position freeSquare(Random random, Set<Position> icebergs, Position taken) {
+        while (true) {
+            Position square = Position.randomSquare(random, SIZE);
+            if (!icebergs.contains(square) && !square.equals(taken))
+                return square;
+        }
+    }
+
+    public GameOutcome moveYou(Direction direction) {
+        you = you.step(direction, SIZE);
+
+        if (you.equals(enemy)) return GameOutcome.CAUGHT;
+        if (icebergs.contains(you)) return GameOutcome.HIT_ICEBERG;
+        return GameOutcome.STILL_SAILING;
+    }
+
+    public GameOutcome moveEnemy() {
+        // The enemy steers one square straight towards you, diagonals included
+        enemy = enemy.stepTowards(you);
+
+        if (enemy.equals(you)) return GameOutcome.CAUGHT;
+        if (icebergs.contains(enemy)) return GameOutcome.ENEMY_HIT_ICEBERG;
+        return GameOutcome.STILL_SAILING;
+    }
+
+    public String draw() {
+        StringBuilder picture = new StringBuilder();
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++)
+                picture.append(symbolAt(new Position(x, y))).append(' ');
+            picture.append(System.lineSeparator());
+        }
+        return picture.toString();
+    }
+
+    private char symbolAt(Position square) {
+        if (square.equals(you)) return 'Y';
+        if (square.equals(enemy)) return 'Z';
+        if (icebergs.contains(square)) return '*';
+        return '.';
+    }
+}
+```
+
+#### Position.java
+
+```java
+import java.util.Random;
+
+// A square on the sea. Records compare by value, so two positions
+// with the same x and y are equal.
+public record Position(int x, int y) {
+
+    public static Position randomSquare(Random random, int size) {
+        return new Position(random.nextInt(size), random.nextInt(size));
+    }
+
+    // Steering into the edge of the map means you stay put
+    public Position step(Direction direction, int size) {
+        return switch (direction) {
+            case NORTH -> y > 0 ? new Position(x, y - 1) : this;
+            case SOUTH -> y < size - 1 ? new Position(x, y + 1) : this;
+            case WEST -> x > 0 ? new Position(x - 1, y) : this;
+            case EAST -> x < size - 1 ? new Position(x + 1, y) : this;
+            case STAY -> this;
+        };
+    }
+
+    public Position stepTowards(Position target) {
+        return new Position(x + Integer.signum(target.x - x), y + Integer.signum(target.y - y));
+    }
+}
+```
+
+#### Direction.java
+
+```java
+public enum Direction {
+    NORTH,
+    SOUTH,
+    EAST,
+    WEST,
+    STAY // Anything else than N, S, E or W
+}
+```
+
+#### GameOutcome.java
+
+```java
+public enum GameOutcome {
+    STILL_SAILING,
+    CAUGHT,
+    HIT_ICEBERG,
+    ENEMY_HIT_ICEBERG
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The game only needs "which way?". Where the answer comes from
+// (keyboard, test, a seasick robot) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<Direction> askForDirection(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<Direction> askForDirection(String question) {
+        System.out.print(question + " ");
+
+        if (!scanner.hasNextLine())
+            return Optional.empty();
+
+        return Optional.of(switch (scanner.nextLine().trim().toUpperCase()) {
+            case "N" -> Direction.NORTH;
+            case "S" -> Direction.SOUTH;
+            case "E" -> Direction.EAST;
+            case "W" -> Direction.WEST;
+            default -> Direction.STAY;
+        });
     }
 }
 ```
@@ -338,81 +846,97 @@ public class Iceberg {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
-#include <set>
-#include <utility>
-#include <cstdlib>
-#include <ctime>
+#include <string>
+#include <cctype>
+#include <random>
+
 using namespace std;
 
+const int SIZE = 8;
+const char EMPTY = '\0';
+const char ICEBERG = '*';
+const char ENEMY_SHIP = 'Z';
+const char YOUR_SHIP = 'Y';
+
+int sign(int n) { return (n > 0) - (n < 0); }
+
 int main() {
-    srand(static_cast<unsigned>(time(0)));
+    mt19937 rng(random_device{}());
+    uniform_int_distribution<int> square(0, SIZE - 1);
+    uniform_int_distribution<int> icebergCount(4, 11);
+    char sea[SIZE][SIZE] = {};  // sea[x][y]
 
-    const int gridSize = 8;
-    int playerX = rand() % gridSize;
-    int playerY = rand() % gridSize;
-    int enemyX = rand() % gridSize;
-    int enemyY = rand() % gridSize;
+    cout << "Iceberg" << endl;
 
-    set<pair<int, int>> icebergs;
-    for (int i = 0; i < 4; i++) {
-        int x, y;
-        do {
-            x = rand() % gridSize;
-            y = rand() % gridSize;
-        } while (icebergs.count({x, y}) || (x == playerX && y == playerY) || (x == enemyX && y == enemyY));
-        icebergs.insert({x, y});
-    }
+    // 4 to 11 icebergs (two can land on the same square)
+    int icebergs = icebergCount(rng);
+    for (int i = 0; i < icebergs; i++)
+        sea[square(rng)][square(rng)] = ICEBERG;
 
-    for (int turn = 0; turn < 10; turn++) {
-        for (int x = 0; x < gridSize; x++) {
-            for (int y = 0; y < gridSize; y++) {
-                if (x == playerX && y == playerY)
-                    cout << "P ";
-                else if (x == enemyX && y == enemyY)
-                    cout << "E ";
-                else if (icebergs.count({x, y}))
-                    cout << "I ";
-                else
-                    cout << ". ";
-            }
+    int enemyX, enemyY;
+    do {
+        enemyX = square(rng);
+        enemyY = square(rng);
+    } while (sea[enemyX][enemyY] != EMPTY);
+    sea[enemyX][enemyY] = ENEMY_SHIP;
+
+    int youX, youY;
+    do {
+        youX = square(rng);
+        youY = square(rng);
+    } while (sea[youX][youY] != EMPTY);
+    sea[youX][youY] = YOUR_SHIP;
+
+    while (true) {
+        cout << endl;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++)
+                cout << (sea[x][y] == EMPTY ? '.' : sea[x][y]) << ' ';
             cout << endl;
         }
 
-        char move;
-        cout << "Move (N/S/E/W): ";
-        cin >> move;
+        sea[youX][youY] = EMPTY;
 
-        switch (toupper(move)) {
-            case 'N': if (playerX > 0) playerX--; break;
-            case 'S': if (playerX < gridSize - 1) playerX++; break;
-            case 'E': if (playerY < gridSize - 1) playerY++; break;
-            case 'W': if (playerY > 0) playerY--; break;
-        }
+        cout << "Direction (N,S,E,W)? ";
+        string direction;
+        if (!getline(cin, direction)) return 0; // No more input: give up quietly
 
-        if (icebergs.count({playerX, playerY})) {
-            cout << "You hit an iceberg!" << endl;
+        // Anything else than N, S, E or W means you stay where you are
+        for (char& c : direction) c = toupper(static_cast<unsigned char>(c));
+        if (direction == "S" && youY < SIZE - 1) youY++;
+        if (direction == "N" && youY > 0) youY--;
+        if (direction == "E" && youX < SIZE - 1) youX++;
+        if (direction == "W" && youX > 0) youX--;
+
+        if (sea[youX][youY] == ENEMY_SHIP) {
+            cout << "You've been caught" << endl;
             return 0;
         }
-
-        if (playerX == enemyX && playerY == enemyY) {
-            cout << "You've been caught!" << endl;
+        if (sea[youX][youY] == ICEBERG) {
+            cout << "You've hit an iceberg" << endl;
             return 0;
         }
+        sea[youX][youY] = YOUR_SHIP;
 
-        enemyX = max(0, min(gridSize - 1, enemyX + (rand() % 3 - 1)));
-        enemyY = max(0, min(gridSize - 1, enemyY + (rand() % 3 - 1)));
+        // The enemy steers one square straight towards you, diagonals included
+        sea[enemyX][enemyY] = EMPTY;
+        enemyX += sign(youX - enemyX);
+        enemyY += sign(youY - enemyY);
 
-        if (icebergs.count({enemyX, enemyY})) {
-            cout << "Enemy hit an iceberg! You're safe!" << endl;
+        if (sea[enemyX][enemyY] == YOUR_SHIP) {
+            cout << "You've been caught" << endl;
             return 0;
         }
+        if (sea[enemyX][enemyY] == ICEBERG) {
+            cout << "You're safe - he's hit one" << endl;
+            return 0;
+        }
+        sea[enemyX][enemyY] = ENEMY_SHIP;
     }
-
-    cout << "You escaped!" << endl;
-    return 0;
 }
 ```
 
@@ -420,16 +944,16 @@ int main() {
 
 ## Explanation
 
-- **Objective**: Escape the grid without colliding with icebergs or the enemy ship.
-- **Gameplay**: Players move on the grid using cardinal directions while the enemy ship attempts to follow.
-- **Win Condition**: Successfully avoid obstacles and the enemy for 10 turns.
+- **Objective**: Lure the enemy ship into an iceberg without hitting one yourself.
+- **Gameplay**: You move one square north, south, east or west. Then the enemy steers one square straight towards you, diagonals included. It never steers around icebergs.
+- **Win Condition**: The enemy hits an iceberg.
 
 ## Challenges
 
 1. **Increase Difficulty**:
 
    - Add more icebergs to the grid.
-   - Reduce the number of safe turns required for escape.
+   - Let the enemy move two squares every other turn.
 
 2. **Add Features**:
 
