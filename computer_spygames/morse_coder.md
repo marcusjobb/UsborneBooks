@@ -14,14 +14,18 @@ In Morse Code, each letter is represented by a series of long and short sounds o
 ## Pseudocode
 
 ```plaintext
-ASK for a level (1 = fast, 5 = slow)
+ASK for a level (1 = fast, 5 = slow), ask again if it is not a number
 LOOP forever
+    CLEAR the screen, print "GET READY" and wait
     PICK a random letter A-Z
     LOOK UP its Morse code (dots and dashes)
-    DISPLAY the code as a sequence of flashes, timed by the chosen level
-    ASK the player to type the letter it represents
+    FOR each symbol in the code
+        SHOW a star, keep it for 1 unit (dot) or 3 units (dash)
+        ERASE the star and wait 1 unit
+    CLEAR the screen and ask the player to type the letter
     IF correct THEN print "CORRECT"
-    ELSE print "NO, THE ANSWER IS" and the letter
+    ELSE print "NO. THE ANSWER IS :" and the letter
+    WAIT a moment
 END LOOP
 ```
 
@@ -29,29 +33,34 @@ END LOOP
 
 ```mermaid
 flowchart TD
-    Start --> Level[Ask for level 1-5]
-    Level --> Loop[Pick a random letter]
-    Loop --> Lookup[Look up its Morse code]
-    Lookup --> Flash[Display the flashing code]
+    Start --> Level[Ask for level]
+    Level --> Valid{A number?}
+    Valid -->|No| Level
+    Valid -->|Yes| Ready[Clear screen, GET READY, wait]
+    Ready --> Pick[Pick a random letter]
+    Pick --> Lookup[Look up its Morse code]
+    Lookup --> Flash[Flash the star for each dot and dash]
     Flash --> Ask[Ask player to type the letter]
     Ask --> Check{Correct?}
     Check -->|Yes| Correct["Print: CORRECT"]
-    Check -->|No| Wrong["Print: NO, THE ANSWER IS ..."]
-    Correct --> Loop
-    Wrong --> Loop
+    Check -->|No| Wrong["Print: NO. THE ANSWER IS :letter"]
+    Correct --> Wait[Wait a moment]
+    Wrong --> Wait
+    Wait --> Ready
 ```
 
 ## Code
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 GOSUB 370
 20 CLS
 30 LET S=30
 40 PRINT:PRINT "MORSE TESTER"
-50 PRINT:PRINT "WHAT LEVEL ?"
+50 PRINT:PRINT"WHAT LEVEL ?"
 60 PRINT:PRINT "(1=FAST)"
 70 PRINT "(5=SLOW)"
 80 INPUT P:LET P=P*S
@@ -87,66 +96,251 @@ flowchart TD
 380 FOR I=1 TO 26:READ M$(I):NEXT I
 390 RETURN
 400 DATA ".-","-...","-.-.","-..","."
-410 DATA "..-.","--.","....","..","---."
+410 DATA "..-.","--.","....","..",".---"
 420 DATA "-.-",".-..","--","-.","---"
 430 DATA ".--.","--.-",".-.","...","-"
-440 DATA "..-","...-",".--","-..-","-.--"
-450 DATA "--.."
+440 DATA "..-","...-",".--","-..-"
+450 DATA "-.--","--.."
 ```
 
 </details>
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
+using System.Globalization;
 using System.Threading;
 
 class MorseCoder
 {
-    static string[] morse = {
+    // A to Z, in order, like the DATA lines in the book
+    static readonly string[] Morse = {
         ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
         "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
         "..-", "...-", ".--", "-..-", "-.--", "--.."
     };
+    // The book counts empty FOR loops. We let one loop take 5 ms.
+    const int S = 30;
+    const int LoopMs = 5;
     static Random rnd = new Random();
 
     static void Main()
     {
-        Console.WriteLine("MORSE TESTER");
-        Console.Write("\nWHAT LEVEL? (1=FAST, 5=SLOW): ");
-        if (!int.TryParse(Console.ReadLine(), out int level)) level = 3;
-        int speed = level * 150;
+        ClearScreen();
+        Console.WriteLine("\nMORSE TESTER");
+        int? level = AskLevel();
+        if (level is null) return; // No more input: give up quietly
+        int dotMs = level.Value * S * LoopMs;   // P=P*S
 
         while (true)
         {
+            ClearScreen();
             Console.WriteLine("\nGET READY");
-            Thread.Sleep(500);
+            Thread.Sleep(20 * S * LoopMs);   // FOR T=1 TO 20*S
 
             char letter = (char)('A' + rnd.Next(26));
-            string code = morse[letter - 'A'];
+            Flash(Morse[letter - 'A'], dotMs);
 
-            Console.Write("Flashing: ");
-            foreach (char c in code)
-            {
-                Console.Write("*");
-                Thread.Sleep(c == '.' ? speed : speed * 3);
-                Console.Write("\b \b");
-                Thread.Sleep(speed);
-            }
-            Console.WriteLine();
+            ClearScreen();
+            Console.WriteLine("\nTYPE IN YOUR ANSWER");
+            Console.Write("? ");
+            string? answer = Console.ReadLine();
+            if (answer is null) return;
 
-            Console.Write("\nType in your answer: ");
-            string answer = Console.ReadLine()?.Trim().ToUpper();
-            if (answer == null) return;
-
-            if (answer == letter.ToString())
+            if (answer.Trim().ToUpperInvariant() == letter.ToString())
                 Console.WriteLine("CORRECT");
             else
-                Console.WriteLine($"NO. THE ANSWER IS : {letter}");
+                Console.WriteLine($"NO. THE ANSWER IS :{letter}");
+            Thread.Sleep(30 * S * LoopMs);   // FOR T=1 TO 30*S
         }
     }
+
+    // Returns null when there is no more input
+    static int? AskLevel()
+    {
+        while (true)
+        {
+            Console.WriteLine("\nWHAT LEVEL ?");
+            Console.WriteLine("\n(1=FAST)");
+            Console.WriteLine("(5=SLOW)");
+            Console.Write("? ");
+            string? line = Console.ReadLine();
+            if (line is null) return null;
+
+            if (int.TryParse(line.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int level) && level >= 1 && level <= 99)
+                return level;
+        }
+    }
+
+    // The star is on for 1 unit (dot) or 3 units (dash), then off for 1 unit
+    static void Flash(string code, int dotMs)
+    {
+        Console.Write("\n          ");
+        foreach (char c in code)
+        {
+            Console.Write("*");
+            Thread.Sleep(c == '.' ? dotMs : dotMs * 3);
+            Console.Write("\b \b");
+            Thread.Sleep(dotMs);
+        }
+        Console.WriteLine();
+    }
+
+    static void ClearScreen() => Console.Write("\x1b[2J\x1b[H");
+}
+```
+
+</details>
+
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game split into small classes. The game loop lives in `MorseCoder`, the table in `MorseTable`, the flashing star in `FlashDisplay` and input behind `IPlayerInput`. Pass a seed (`dotnet run 7`) to get the same letters every time.
+
+#### Program.cs
+
+```csharp
+// Usage: dotnet run [seed]   (the same seed gives the same letters)
+int? seed = args.Length > 0 && int.TryParse(args[0], out int s) ? s : null;
+var game = new MorseCoder(new ConsoleInput(), new Random(seed ?? Environment.TickCount));
+game.Run();
+```
+
+#### MorseCoder.cs
+
+```csharp
+using System.Globalization;
+
+public class MorseCoder
+{
+    private readonly IPlayerInput _input;
+    private readonly Random _random;
+    private readonly FlashDisplay _display = new();
+
+    public MorseCoder(IPlayerInput input, Random random)
+    {
+        _input = input;
+        _random = random;
+    }
+
+    public void Run()
+    {
+        _display.Clear();
+        Console.WriteLine("\nMORSE TESTER");
+        int? level = AskLevel();
+        if (level is null) return; // No more input: give up quietly
+        int dotMs = FlashDisplay.Pause(level.Value * FlashDisplay.S);
+
+        while (true)
+        {
+            _display.Clear();
+            Console.WriteLine("\nGET READY");
+            Thread.Sleep(FlashDisplay.Pause(20 * FlashDisplay.S));
+
+            char letter = (char)('A' + _random.Next(26));
+            _display.Flash(MorseTable.CodeFor(letter), dotMs);
+
+            _display.Clear();
+            Console.WriteLine("\nTYPE IN YOUR ANSWER");
+            Console.Write("? ");
+            string? answer = _input.ReadLine();
+            if (answer is null) return;
+
+            if (answer.Trim().ToUpperInvariant() == letter.ToString())
+                Console.WriteLine("CORRECT");
+            else
+                Console.WriteLine($"NO. THE ANSWER IS :{letter}");
+            Thread.Sleep(FlashDisplay.Pause(30 * FlashDisplay.S));
+        }
+    }
+
+    private int? AskLevel()
+    {
+        while (true)
+        {
+            Console.WriteLine("\nWHAT LEVEL ?");
+            Console.WriteLine("\n(1=FAST)");
+            Console.WriteLine("(5=SLOW)");
+            Console.Write("? ");
+            string? line = _input.ReadLine();
+            if (line is null) return null;
+
+            if (int.TryParse(line.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int level)
+                && level >= 1 && level <= 99)
+                return level;
+        }
+    }
+}
+```
+
+#### MorseTable.cs
+
+```csharp
+public static class MorseTable
+{
+    // A to Z, in order, like the DATA lines in the book
+    private static readonly string[] Codes =
+    {
+        ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
+        "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
+        "..-", "...-", ".--", "-..-", "-.--", "--.."
+    };
+
+    public static string CodeFor(char letter) => Codes[letter - 'A'];
+}
+```
+
+#### FlashDisplay.cs
+
+```csharp
+// Shows a Morse code as a flashing star
+public class FlashDisplay
+{
+    // The book counts empty FOR loops. We let one loop take 5 ms.
+    public const int S = 30;
+    private const int LoopMs = 5;
+
+    public static int Pause(int loops) => loops * LoopMs;
+
+    public void Clear() => Console.Write("\x1b[2J\x1b[H");
+
+    // The star is on for 1 unit (dot) or 3 units (dash), then off for 1 unit
+    public void Flash(string code, int dotMs)
+    {
+        Console.Write("\n          ");
+        foreach (char c in code)
+        {
+            Console.Write("*");
+            Thread.Sleep(c == '.' ? dotMs : dotMs * 3);
+            Console.Write("\b \b");
+            Thread.Sleep(dotMs);
+        }
+        Console.WriteLine();
+    }
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    string? ReadLine();
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public string? ReadLine() => Console.ReadLine();
 }
 ```
 
@@ -154,107 +348,341 @@ class MorseCoder
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
 import time
 
+# A to Z, in order, like the DATA lines in the book
 MORSE = [
     ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
     "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
     "..-", "...-", ".--", "-..-", "-.--", "--..",
 ]
+# The book counts empty FOR loops. We let one loop take 5 ms.
+S = 30
+LOOP = 0.005
+
+
+def clear_screen():
+    print("\x1b[2J\x1b[H", end="", flush=True)
+
+
+def ask_level():
+    while True:
+        print("\nWHAT LEVEL ?")
+        print("\n(1=FAST)")
+        print("(5=SLOW)")
+        answer = input("? ").strip()
+        if answer.isascii() and answer.isdigit() and 1 <= int(answer) <= 99:
+            return int(answer)
+
+
+def flash(code, dot):
+    """The star is on for 1 unit (dot) or 3 units (dash), then off for 1 unit."""
+    print("\n          ", end="", flush=True)
+    for ch in code:
+        print("*", end="", flush=True)
+        time.sleep(dot if ch == "." else dot * 3)
+        print("\b \b", end="", flush=True)
+        time.sleep(dot)
+    print()
 
 
 def morse_coder():
-    print("MORSE TESTER")
-    try:
-        level = int(input("\nWHAT LEVEL? (1=FAST, 5=SLOW): "))
-    except ValueError:
-        level = 3
-    speed = level * 0.15
+    clear_screen()
+    print("\nMORSE TESTER")
+    dot = ask_level() * S * LOOP  # P=P*S
 
     while True:
+        clear_screen()
         print("\nGET READY")
-        time.sleep(0.5)
+        time.sleep(20 * S * LOOP)  # FOR T=1 TO 20*S
 
-        letter = chr(random.randint(0, 25) + ord("A"))
-        code = MORSE[ord(letter) - ord("A")]
+        letter = chr(ord("A") + random.randint(0, 25))
+        flash(MORSE[ord(letter) - ord("A")], dot)
 
-        print("Flashing: ", end="", flush=True)
-        for ch in code:
-            print("*", end="", flush=True)
-            time.sleep(speed if ch == "." else speed * 3)
-            print("\b \b", end="", flush=True)
-            time.sleep(speed)
-        print()
-
-        answer = input("\nType in your answer: ").strip().upper()
-
+        clear_screen()
+        print("\nTYPE IN YOUR ANSWER")
+        answer = input("? ").strip().upper()
         if answer == letter:
             print("CORRECT")
         else:
-            print(f"NO. THE ANSWER IS : {letter}")
+            print(f"NO. THE ANSWER IS :{letter}")
+        time.sleep(30 * S * LOOP)  # FOR T=1 TO 30*S
 
 
 if __name__ == "__main__":
-    morse_coder()
+    try:
+        morse_coder()
+    except EOFError:
+        pass  # No more input: give up quietly
 ```
 
 </details>
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
 import java.util.Scanner;
 
 public class MorseCoder {
-    static String[] morse = {
+    // A to Z, in order, like the DATA lines in the book
+    static final String[] MORSE = {
         ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
         "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
         "..-", "...-", ".--", "-..-", "-.--", "--.."
     };
+    // The book counts empty FOR loops. We let one loop take 5 ms.
+    static final int S = 30;
+    static final int LOOP_MS = 5;
     static Random rnd = new Random();
     static Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) throws InterruptedException {
-        System.out.println("MORSE TESTER");
-        System.out.print("\nWHAT LEVEL? (1=FAST, 5=SLOW): ");
-        int level;
-        try {
-            level = Integer.parseInt(scanner.nextLine().trim());
-        } catch (NumberFormatException e) {
-            level = 3;
-        }
-        int speed = level * 150;
+        clearScreen();
+        System.out.println("\nMORSE TESTER");
+        Integer level = askLevel();
+        if (level == null) return; // No more input: give up quietly
+        int dotMs = level * S * LOOP_MS;   // P=P*S
 
         while (true) {
+            clearScreen();
             System.out.println("\nGET READY");
-            Thread.sleep(500);
+            Thread.sleep(20 * S * LOOP_MS);   // FOR T=1 TO 20*S
 
             char letter = (char) ('A' + rnd.nextInt(26));
-            String code = morse[letter - 'A'];
+            flash(MORSE[letter - 'A'], dotMs);
 
-            System.out.print("Flashing: ");
-            for (char c : code.toCharArray()) {
-                System.out.print("*");
-                Thread.sleep(c == '.' ? speed : speed * 3);
-                System.out.print("\b \b");
-                Thread.sleep(speed);
-            }
-            System.out.println();
-
-            System.out.print("\nType in your answer: ");
+            clearScreen();
+            System.out.println("\nTYPE IN YOUR ANSWER");
+            System.out.print("? ");
             if (!scanner.hasNextLine()) return;
             String answer = scanner.nextLine().trim().toUpperCase();
 
             if (answer.equals(String.valueOf(letter)))
                 System.out.println("CORRECT");
             else
-                System.out.println("NO. THE ANSWER IS : " + letter);
+                System.out.println("NO. THE ANSWER IS :" + letter);
+            Thread.sleep(30 * S * LOOP_MS);   // FOR T=1 TO 30*S
         }
+    }
+
+    // Returns null when there is no more input
+    static Integer askLevel() {
+        while (true) {
+            System.out.println("\nWHAT LEVEL ?");
+            System.out.println("\n(1=FAST)");
+            System.out.println("(5=SLOW)");
+            System.out.print("? ");
+            if (!scanner.hasNextLine()) return null;
+            String answer = scanner.nextLine().trim();
+            if (answer.matches("[0-9]{1,2}") && Integer.parseInt(answer) >= 1)
+                return Integer.parseInt(answer);
+        }
+    }
+
+    // The star is on for 1 unit (dot) or 3 units (dash), then off for 1 unit
+    static void flash(String code, int dotMs) throws InterruptedException {
+        System.out.print("\n          ");
+        System.out.flush();
+        for (char c : code.toCharArray()) {
+            System.out.print("*");
+            System.out.flush();
+            Thread.sleep(c == '.' ? dotMs : dotMs * 3L);
+            System.out.print("\b \b");
+            System.out.flush();
+            Thread.sleep(dotMs);
+        }
+        System.out.println();
+    }
+
+    static void clearScreen() {
+        System.out.print("\033[2J\033[H");
+        System.out.flush();
+    }
+}
+```
+
+</details>
+
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same game split into small classes. The game loop lives in `MorseCoder`, the table in `MorseTable`, the flashing star in `FlashDisplay` and input behind `PlayerInput`. Pass a seed (`java Main 7`) to get the same letters every time.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+// Usage: java Main [seed]   (the same seed gives the same letters)
+public class Main {
+    public static void main(String[] args) {
+        Random random;
+        try {
+            random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+        } catch (NumberFormatException e) {
+            random = new Random();
+        }
+        new MorseCoder(new ConsolePlayerInput(), random).run();
+    }
+}
+```
+
+#### MorseCoder.java
+
+```java
+import java.util.Optional;
+import java.util.Random;
+
+public class MorseCoder {
+    private final PlayerInput input;
+    private final Random random;
+    private final FlashDisplay display = new FlashDisplay();
+
+    public MorseCoder(PlayerInput input, Random random) {
+        this.input = input;
+        this.random = random;
+    }
+
+    public void run() {
+        display.clear();
+        System.out.println("\nMORSE TESTER");
+        Optional<Integer> level = askLevel();
+        if (level.isEmpty()) return; // No more input: give up quietly
+        int dotMs = FlashDisplay.pause(level.get() * FlashDisplay.S);
+
+        while (true) {
+            display.clear();
+            System.out.println("\nGET READY");
+            FlashDisplay.sleep(FlashDisplay.pause(20 * FlashDisplay.S));
+
+            char letter = (char) ('A' + random.nextInt(26));
+            display.flash(MorseTable.codeFor(letter), dotMs);
+
+            display.clear();
+            System.out.println("\nTYPE IN YOUR ANSWER");
+            System.out.print("? ");
+            Optional<String> answer = input.readLine();
+            if (answer.isEmpty()) return;
+
+            if (answer.get().trim().toUpperCase().equals(String.valueOf(letter)))
+                System.out.println("CORRECT");
+            else
+                System.out.println("NO. THE ANSWER IS :" + letter);
+            FlashDisplay.sleep(FlashDisplay.pause(30 * FlashDisplay.S));
+        }
+    }
+
+    private Optional<Integer> askLevel() {
+        while (true) {
+            System.out.println("\nWHAT LEVEL ?");
+            System.out.println("\n(1=FAST)");
+            System.out.println("(5=SLOW)");
+            System.out.print("? ");
+            Optional<String> line = input.readLine();
+            if (line.isEmpty()) return Optional.empty();
+
+            String text = line.get().trim();
+            if (text.matches("[0-9]{1,2}") && Integer.parseInt(text) >= 1)
+                return Optional.of(Integer.parseInt(text));
+        }
+    }
+}
+```
+
+#### MorseTable.java
+
+```java
+public final class MorseTable {
+    // A to Z, in order, like the DATA lines in the book
+    private static final String[] CODES = {
+        ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
+        "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
+        "..-", "...-", ".--", "-..-", "-.--", "--.."
+    };
+
+    private MorseTable() {}
+
+    public static String codeFor(char letter) {
+        return CODES[letter - 'A'];
+    }
+}
+```
+
+#### FlashDisplay.java
+
+```java
+// Shows a Morse code as a flashing star
+public class FlashDisplay {
+    // The book counts empty FOR loops. We let one loop take 5 ms.
+    public static final int S = 30;
+    private static final int LOOP_MS = 5;
+
+    public static int pause(int loops) {
+        return loops * LOOP_MS;
+    }
+
+    public void clear() {
+        System.out.print("\033[2J\033[H");
+        System.out.flush();
+    }
+
+    // The star is on for 1 unit (dot) or 3 units (dash), then off for 1 unit
+    public void flash(String code, int dotMs) {
+        System.out.print("\n          ");
+        System.out.flush();
+        for (char c : code.toCharArray()) {
+            System.out.print("*");
+            System.out.flush();
+            sleep(c == '.' ? dotMs : dotMs * 3);
+            System.out.print("\b \b");
+            System.out.flush();
+            sleep(dotMs);
+        }
+        System.out.println();
+    }
+
+    public static void sleep(int ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<String> readLine();
+}
+```
+
+#### ConsolePlayerInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsolePlayerInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<String> readLine() {
+        return scanner.hasNextLine() ? Optional.of(scanner.nextLine()) : Optional.empty();
     }
 }
 ```
@@ -263,61 +691,104 @@ public class MorseCoder {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
 #include <cstdlib>
 #include <ctime>
+#include <cctype>
 #include <thread>
 #include <chrono>
-#include <algorithm>
 
-std::string morse[26] = {
+// A to Z, in order, like the DATA lines in the book
+const std::string MORSE[26] = {
     ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
     "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
     "..-", "...-", ".--", "-..-", "-.--", "--.."
 };
+// The book counts empty FOR loops. We let one loop take 5 ms.
+const int S = 30;
+const int LOOP_MS = 5;
+
+void sleepMs(int ms) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
+void clearScreen() {
+    std::cout << "\x1b[2J\x1b[H" << std::flush;
+}
+
+std::string trim(std::string text) {
+    text.erase(0, text.find_first_not_of(" \t\r"));
+    text.erase(text.find_last_not_of(" \t\r") + 1);
+    return text;
+}
+
+// Returns false when there is no more input
+bool askLevel(int& level) {
+    while (true) {
+        std::cout << "\nWHAT LEVEL ?" << std::endl;
+        std::cout << "\n(1=FAST)" << std::endl;
+        std::cout << "(5=SLOW)" << std::endl;
+        std::cout << "? ";
+        std::string line;
+        if (!std::getline(std::cin, line)) return false;
+
+        line = trim(line);
+        bool digits = !line.empty() && line.size() <= 2;
+        for (char c : line)
+            if (!std::isdigit(static_cast<unsigned char>(c))) digits = false;
+        if (digits && std::stoi(line) >= 1) {
+            level = std::stoi(line);
+            return true;
+        }
+    }
+}
+
+// The star is on for 1 unit (dot) or 3 units (dash), then off for 1 unit
+void flash(const std::string& code, int dotMs) {
+    std::cout << "\n          " << std::flush;
+    for (char c : code) {
+        std::cout << "*" << std::flush;
+        sleepMs(c == '.' ? dotMs : dotMs * 3);
+        std::cout << "\b \b" << std::flush;
+        sleepMs(dotMs);
+    }
+    std::cout << std::endl;
+}
 
 int main() {
-    srand(time(0));
+    srand(static_cast<unsigned>(time(0)));
 
-    std::cout << "MORSE TESTER" << std::endl;
-    std::cout << "\nWHAT LEVEL? (1=FAST, 5=SLOW): ";
-    std::string input;
-    std::getline(std::cin, input);
+    clearScreen();
+    std::cout << "\nMORSE TESTER" << std::endl;
     int level;
-    try {
-        level = std::stoi(input);
-    } catch (...) {
-        level = 3;
-    }
-    int speed = level * 150;
+    if (!askLevel(level)) return 0; // No more input: give up quietly
+    int dotMs = level * S * LOOP_MS;   // P=P*S
 
     while (true) {
+        clearScreen();
         std::cout << "\nGET READY" << std::endl;
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        sleepMs(20 * S * LOOP_MS);   // FOR T=1 TO 20*S
 
-        char letter = 'A' + rand() % 26;
-        std::string code = morse[letter - 'A'];
+        char letter = static_cast<char>('A' + rand() % 26);
+        flash(MORSE[letter - 'A'], dotMs);
 
-        std::cout << "Flashing: ";
-        for (char c : code) {
-            std::cout << "*" << std::flush;
-            std::this_thread::sleep_for(std::chrono::milliseconds(c == '.' ? speed : speed * 3));
-            std::cout << "\b \b" << std::flush;
-            std::this_thread::sleep_for(std::chrono::milliseconds(speed));
-        }
-        std::cout << std::endl;
+        clearScreen();
+        std::cout << "\nTYPE IN YOUR ANSWER" << std::endl;
+        std::cout << "? ";
+        std::string answer;
+        if (!std::getline(std::cin, answer)) return 0;
+        answer = trim(answer);
+        for (char& c : answer) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
 
-        std::cout << "\nType in your answer: ";
-        if (!std::getline(std::cin, input)) return 0;
-        std::transform(input.begin(), input.end(), input.begin(), ::toupper);
-
-        if (input.length() == 1 && input[0] == letter)
+        if (answer.size() == 1 && answer[0] == letter)
             std::cout << "CORRECT" << std::endl;
         else
-            std::cout << "NO. THE ANSWER IS : " << letter << std::endl;
+            std::cout << "NO. THE ANSWER IS :" << letter << std::endl;
+        sleepMs(30 * S * LOOP_MS);   // FOR T=1 TO 30*S
     }
 }
 ```
@@ -326,7 +797,7 @@ int main() {
 
 ## Explanation
 
-A random letter's Morse code flashes on screen, timed to the speed level you chose, and you have to type which letter it was. Watch the pattern of short and long flashes carefully — a dash lasts three times as long as a dot.
+A random letter's Morse code flashes on screen, timed to the speed level you chose, and you have to type which letter it was. Watch the pattern of short and long flashes carefully — a dash lasts three times as long as a dot, and a pause of one dot separates the flashes. The level is a multiplier: level 1 is fast, level 5 is five times slower. The program asks again if you type something that is not a number, and it stops quietly if the input ends.
 
 ## Challenges
 
