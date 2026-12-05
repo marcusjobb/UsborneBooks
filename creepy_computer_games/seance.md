@@ -76,13 +76,6 @@ flowchart TD
 
 ## Code
 
-<details>
-<summary>Pages</summary>
-
-![Seance, sida 1 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0016.png)
-
-</details>
-
 ---
 
 <details>
@@ -308,70 +301,6 @@ public class Seance {
 </details>
 
 ---
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strings"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-	anger := 0
-
-	fmt.Println("SEANCE\n")
-
-	for anger < 3 {
-		length := 3 + rand.Intn(4)
-		var sb strings.Builder
-		for i := 0; i < length; i++ {
-			sb.WriteByte(byte('A' + rand.Intn(26)))
-		}
-		message := sb.String()
-
-		fmt.Println("Messages from the beyond appear...")
-		fmt.Println(strings.Repeat("*", length))
-
-		fmt.Print("Type the message: ")
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return
-		}
-		guess := strings.ToUpper(strings.TrimSpace(line))
-
-		if guess == message {
-			fmt.Println("The spirits are pleased...")
-		} else {
-			anger++
-			switch anger {
-			case 1:
-				fmt.Println("The table begins to shake...")
-			case 2:
-				fmt.Println("The light bulb shatters!")
-			default:
-				fmt.Println("A pair of clammy hands grasps your neck!")
-				fmt.Println("You have angered the spirits!")
-				return
-			}
-		}
-		fmt.Println("\nA new message flickers into view...\n")
-	}
-
-	fmt.Println("The spirits have gone. The air feels heavy...")
-}
-```
-
-</details>
 
 ---
 
