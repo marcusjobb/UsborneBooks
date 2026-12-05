@@ -24,27 +24,50 @@ Find your way out before midnight — or join them forever…
 ## Pseudocode
 
 ```plaintext
-CREATE a 10×20 grid and fill with empty spaces
-SET number of holes = 5
-DEFINE symbols: + = gravestone, : = wall, 0 = hole, * = player, X = skeleton
+START
+CREATE a graveyard of 10 rows by 20 columns, all empty
+BUILD walls (:) around it, with one gap on row 9 (the way out)
+PLACE 20 gravestones (+) at random
+PLACE you (*) at row 2, column 2
+PLACE three skeletons (X) in column 19
+SET moves = 0 and holes = 5
 
-PLACE walls and gravestones randomly
-PLACE player (*) and skeletons (X) in starting positions
+LOOP:
+    CLEAR screen
+    INCREASE moves by 1
+    IF moves is more than 60 THEN
+        PRINT "THE CLOCK'S STRUCK MIDNIGHT"
+        END GAME
+    DRAW the graveyard
 
-REPEAT until escaped or dead:
-    DISPLAY the graveyard
-    ASK for movement (N, S, E, W)
-    MOVE player if possible
-    IF player moves into wall or gravestone → print "That way's blocked"
-    IF player steps into skeleton → player dies
-    IF player steps into hole → player falls and dies
-    CHECK if player escaped → print "You're free!"
-    OPTIONALLY dig a hole (Y/N)
-    MOVE skeletons toward player
-    CHECK collisions again
+    REPEAT
+        ASK for a move (N, S, E or W)
+        IF you step east through the gap THEN
+            PRINT "YOU'RE FREE" and the performance rating
+            END GAME
+        IF the square is a hole THEN
+            PRINT "YOU'VE FALLEN INTO ONE OF YOUR OWN HOLES"
+            END GAME
+        IF the square is a skeleton THEN
+            PRINT "YOU'VE BEEN SCARED TO DEATH"
+            END GAME
+        IF the square is a wall or a gravestone THEN
+            PRINT "THAT WAY'S BLOCKED"
+    UNTIL the square is empty
+
+    MOVE you to the new square
+    IF holes is more than 0 THEN
+        ASK "WOULD YOU LIKE TO DIG A HOLE (Y OR N)"
+        IF answer is Y THEN
+            DECREASE holes by 1
+            DIG a hole where you stood before your move
+
+    FOR EACH skeleton:
+        IF you are next to it THEN
+            PRINT "YOU'VE BEEN SCARED TO DEATH"
+            END GAME
+        MOVE it one step after you (only when you went N, S or E)
 END LOOP
-
-PRINT outcome and performance rating
 ```
 
 ---
@@ -53,25 +76,32 @@ PRINT outcome and performance rating
 
 ```mermaid
 flowchart TD
-    A[Start Game] --> B[Initialize 10×20 Grid]
-    B --> C[Place walls, gravestones, player, skeletons]
-    C --> D[Display Graveyard]
-    D --> E[Player Move N/S/E/W]
-    E --> F[Blocked by wall or gravestone?]
-    F -->|Yes| D
-    F -->|No| G[Move player]
-    G --> H[Check if stepped into skeleton or hole]
-    H -->|Yes| I[Print Death Message]
-    H -->|No| J["Ask to dig hole (Y/N)"]
-    J -->|Y| K[Add hole at current position]
-    J -->|N| L[Move Skeletons]
-    K --> L
-    L --> M[Check collisions again]
-    M -->|Skeleton caught| N[Increase score]
-    M -->|Player caught| I
-    M -->|Escaped| O["Print: You're Free!"]
-    I --> P[Game Over]
-    O --> P
+    A([Start]) --> B[Build the graveyard: walls, 20 gravestones, you and 3 skeletons]
+    B --> C[Clear the screen and add 1 to moves]
+    C --> D{More than 60 moves?}
+    D -->|Yes| E["Print THE CLOCK'S STRUCK MIDNIGHT"]
+    D -->|No| F[Draw the graveyard and ask for N, S, E or W]
+    F --> G{What is in the way?}
+    G -->|The gap in the wall| H["Print YOU'RE FREE and the rating"]
+    G -->|A hole| I["Print YOU'VE FALLEN INTO ONE OF YOUR OWN HOLES"]
+    G -->|A skeleton| J["Print YOU'VE BEEN SCARED TO DEATH"]
+    G -->|A wall or a gravestone| K["Print THAT WAY'S BLOCKED"]
+    K --> F
+    G -->|Empty| L[Move you]
+    L --> M{Any holes left?}
+    M -->|Yes| N["Ask WOULD YOU LIKE TO DIG A HOLE"]
+    M -->|No| P
+    N --> O{Answer Y?}
+    O -->|Yes| O2[Dig a hole where you stood]
+    O -->|No| P
+    O2 --> P{Is a skeleton next to you?}
+    P -->|Yes| J
+    P -->|No| Q[Move the skeletons one step after you]
+    Q --> C
+    E --> Z([End])
+    H --> Z
+    I --> Z
+    J --> Z
 ```
 
 ---
@@ -82,6 +112,7 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 CLS
@@ -97,7 +128,7 @@ flowchart TD
 110 LET X=5
 120 LET Y=CODE("*")
 130 LET B=CODE("+")
-140 LET C=CODE("0")
+140 LET C=CODE("O")
 150 LET D=CODE(":")
 160 LET E=CODE("X")
 170 LET Z=CODE(" ")
@@ -128,7 +159,7 @@ flowchart TD
 420 NEXT J
 430 GOSUB 860
 440 PRINT
-450 PRINT "ENTER MOVE: ";
+450 PRINT "ENTER MOVE ";W
 460 PRINT "(YOU CAN GO N,S,E OR W)"
 470 INPUT A$
 480 IF A$="N" THEN GOTO 530
@@ -136,11 +167,11 @@ flowchart TD
 500 IF A$="S" THEN GOTO 600
 510 IF A$="W" THEN GOTO 630
 520 GOTO 470
-530 LET N=N-1
+530 LET T=N-1
 540 LET U=M
 550 GOTO 650
 560 LET T=N
-570 LET M=M+1
+570 LET U=M+1
 580 IF A(T,U)=Z AND M=19 THEN GOTO 770
 590 GOTO 650
 600 LET T=N+1
@@ -160,7 +191,7 @@ flowchart TD
 740 LET A(N,M)=Y
 750 GOSUB 1030
 760 GOTO 400
-770 PRINT "**YOU'RE FREE**"
+770 PRINT "YOU'RE FREE**"
 780 PRINT "YOUR PERFORMANCE RATING IS ";INT((60-W)/60*(96+X));"%"
 790 STOP
 800 PRINT "YOU'VE FALLEN INTO"
@@ -183,24 +214,24 @@ flowchart TD
 970 NEXT I
 980 RETURN
 990 PRINT "THE CLOCK'S STRUCK"
-1000 PRINT "MIDNIGHT!"
-1010 PRINT "AGHHHHHH!"
+1000 PRINT "MIDNIGHT"
+1010 PRINT "AGHHHHH!!!!"
 1020 STOP
 1030 IF X=0 THEN GOTO 1110
 1040 PRINT
-1050 PRINT "WOULD YOU LIKE TO DIG?"
-1060 PRINT "(Y OR N)"
+1050 PRINT "WOULD YOU LIKE TO DIG"
+1060 PRINT "A HOLE (Y OR N)"
 1070 INPUT B$
 1080 IF B$<>"Y" THEN GOTO 1110
 1090 LET X=X-1
-1100 LET A(N,M)=C
+1100 LET A(R,S)=C
 1110 FOR J=1 TO 5 STEP 2
 1120 LET T=B(J)
 1130 LET U=B(J+1)
-1140 IF A(T,U)=Y THEN GOTO 830
-1150 IF A(T,U)=Y THEN GOTO 830
-1160 IF A(T+1,U)=Y THEN GOTO 830
-1170 IF A(T-1,U)=Y THEN GOTO 830
+1140 IF A(T,U+1)=Y THEN GOTO 830
+1150 IF A(T,U-1)=Y THEN GOTO 830
+1160 IF A(T-1,U)=Y THEN GOTO 830
+1170 IF A(T+1,U)=Y THEN GOTO 830
 1180 IF A$="W" THEN GOTO 1300
 1190 IF A$="S" AND A(T+1,U)=Z THEN GOTO 1270
 1200 IF A$="N" AND A(T-1,U)=Z THEN GOTO 1280
@@ -223,236 +254,632 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
 
 class Gravedigger
 {
-    const int Rows = 10, Cols = 20;
-    static char[,] grid = new char[Rows, Cols];
-    static Random rnd = new Random();
-    static int playerRow = 2, playerCol = 2;
-    static int holesLeft = 5;
-    static int turns = 0;
-    static (int r, int c)[] skeletons = new (int, int)[3];
+    const char Space = ' ', Player = '*', Stone = '+', Hole = 'O', Wall = ':', Skeleton = 'X';
+    const int TimeLimit = 60;
+
+    // The graveyard is 10 rows by 20 columns. Row and column 0 are never
+    // used, so the numbers match the BASIC arrays.
+    static char[,] board = new char[12, 22];
 
     static void Main()
     {
-        InitGrid();
-        PlaceSkeletons();
-        Play();
-    }
+        Random random = new Random();
 
-    static void InitGrid()
-    {
-        for (int r = 0; r < Rows; r++)
-            for (int c = 0; c < Cols; c++)
-                grid[r, c] = ' ';
+        for (int r = 0; r < 12; r++)
+            for (int c = 0; c < 22; c++)
+                board[r, c] = Space;
+        for (int r = 1; r <= 10; r++)
+            board[r, 1] = board[r, 20] = Wall;
+        for (int c = 1; c <= 20; c++)
+            board[1, c] = board[10, c] = Wall;
+        board[9, 20] = Space; // The gap in the wall: the way out
 
-        for (int r = 0; r < Rows; r++)
-        {
-            grid[r, 0] = ':';
-            grid[r, Cols - 1] = ':';
-        }
-        for (int c = 0; c < Cols; c++)
-        {
-            grid[0, c] = ':';
-            grid[Rows - 1, c] = ':';
-        }
+        for (int i = 0; i < 20; i++)
+            board[random.Next(2, 9), random.Next(3, 18)] = Stone;
 
-        for (int i = 0; i < 25; i++)
-            grid[rnd.Next(1, Rows - 1), rnd.Next(1, Cols - 1)] = '+';
-        grid[Rows - 2, Cols - 1] = ' ';
-    }
+        int row = 2, col = 2;                         // You
+        int[,] skeletons = { { 4, 19 }, { 3, 19 }, { 2, 19 } }; // Row and column of each skeleton
+        int moves = 0;
+        int holesLeft = 5;
 
-    static void PlaceSkeletons()
-    {
-        for (int i = 0; i < skeletons.Length; i++)
-        {
-            skeletons[i] = (rnd.Next(1, Rows - 1), rnd.Next(1, Cols - 1));
-            grid[skeletons[i].r, skeletons[i].c] = 'X';
-        }
-        grid[playerRow, playerCol] = '*';
-    }
-
-    static void Play()
-    {
         while (true)
         {
-            Console.Clear();
-            Draw();
-            Console.WriteLine($"\nHoles left: {holesLeft}");
-            Console.Write("Move (N,S,E,W): ");
-            char move = char.ToUpper(Console.ReadKey(true).KeyChar);
+            for (int i = 0; i < 3; i++)
+                board[skeletons[i, 0], skeletons[i, 1]] = Skeleton;
+            board[row, col] = Player;
 
-            int newR = playerRow, newC = playerCol;
-            if (move == 'N') newR--;
-            if (move == 'S') newR++;
-            if (move == 'W') newC--;
-            if (move == 'E') newC++;
-
-            if (grid[newR, newC] == ':' || grid[newR, newC] == '+')
+            Console.Write("\x1b[2J\x1b[H"); // Clear the screen, like CLS
+            int lastRow = row, lastCol = col; // Where you stood when the screen was drawn
+            moves++;
+            if (moves > TimeLimit)
             {
-                Console.WriteLine("\nThat way’s blocked!");
-                Console.ReadKey();
-                continue;
-            }
-            if (grid[newR, newC] == '0')
-            {
-                Console.WriteLine("\nYou’ve fallen into your own hole!");
+                Console.WriteLine("THE CLOCK'S STRUCK");
+                Console.WriteLine("MIDNIGHT");
+                Console.WriteLine("AGHHHHH!!!!");
                 return;
             }
-            if (grid[newR, newC] == 'X')
+            for (int r = 1; r <= 10; r++)
             {
-                Console.WriteLine("\nURK! You’ve been scared to death by a skeleton!");
-                return;
+                for (int c = 1; c <= 20; c++)
+                    Console.Write(board[r, c]);
+                Console.WriteLine();
             }
 
-            grid[playerRow, playerCol] = ' ';
-            playerRow = newR; playerCol = newC;
-            grid[playerRow, playerCol] = '*';
-
-            if (playerCol == Cols - 1)
+            ShowPrompt(moves);
+            string move;
+            int newRow, newCol;
+            while (true)
             {
-                Console.WriteLine("\nYou’re free! Congratulations!");
-                return;
+                string? line = Ask();
+                if (line is null) return; // No more input: give up quietly
+                if (line != "N" && line != "E" && line != "S" && line != "W")
+                    continue;
+                move = line;
+
+                newRow = row + (move == "S" ? 1 : 0) - (move == "N" ? 1 : 0);
+                newCol = col + (move == "E" ? 1 : 0) - (move == "W" ? 1 : 0);
+
+                if (move == "E" && board[newRow, newCol] == Space && col == 19)
+                {
+                    Console.WriteLine("YOU'RE FREE**");
+                    int rating = (TimeLimit - moves) * (96 + holesLeft) / TimeLimit;
+                    Console.WriteLine($"YOUR PERFORMANCE RATING IS {rating}%");
+                    return;
+                }
+
+                char target = board[newRow, newCol];
+                if (target == Space)
+                    break;
+                if (target == Hole)
+                {
+                    Console.WriteLine("YOU'VE FALLEN INTO");
+                    Console.WriteLine("ONE OF YOUR OWN HOLES");
+                    return;
+                }
+                if (target == Skeleton)
+                {
+                    Scared();
+                    return;
+                }
+                Console.WriteLine("THAT WAY'S BLOCKED");
+                ShowPrompt(moves);
             }
 
-            Console.Write("\nDo you want to dig a hole? (Y/N): ");
-            if (holesLeft > 0 && Console.ReadKey(true).KeyChar is 'Y' or 'y')
+            board[row, col] = Space;
+            row = newRow;
+            col = newCol;
+            board[row, col] = Player;
+
+            if (holesLeft > 0)
             {
-                grid[playerRow, playerCol] = '0';
-                holesLeft--;
+                Console.WriteLine();
+                Console.WriteLine("WOULD YOU LIKE TO DIG");
+                Console.WriteLine("A HOLE (Y OR N)");
+                string? answer = Ask();
+                if (answer is null) return;
+                if (answer == "Y")
+                {
+                    holesLeft--;
+                    board[lastRow, lastCol] = Hole; // The hole is where you just were
+                }
             }
 
-            MoveSkeletons();
-            turns++;
-
-            if (turns > 60)
+            for (int i = 0; i < 3; i++)
             {
-                Console.WriteLine("\nThe clock’s struck midnight! AGHHHHH!");
-                return;
+                int r = skeletons[i, 0], c = skeletons[i, 1];
+                if (board[r, c + 1] == Player || board[r, c - 1] == Player ||
+                    board[r - 1, c] == Player || board[r + 1, c] == Player)
+                {
+                    Scared();
+                    return;
+                }
+                if (move == "S" && board[r + 1, c] == Space) skeletons[i, 0]++;
+                else if (move == "N" && board[r - 1, c] == Space) skeletons[i, 0]--;
+                else if (move == "E" && board[r, c + 1] == Space && col > c) skeletons[i, 1]++;
+                else if (move == "E" && board[r, c - 1] == Space) skeletons[i, 1]--;
+                else continue; // This skeleton stays where it is
+                board[r, c] = Space;
             }
         }
     }
 
-    static void Draw()
+    static string? Ask()
     {
-        for (int r = 0; r < Rows; r++)
-        {
-            for (int c = 0; c < Cols; c++)
-                Console.Write(grid[r, c]);
-            Console.WriteLine();
-        }
+        Console.Write("? ");
+        return Console.ReadLine()?.Trim().ToUpperInvariant();
     }
 
-    static void MoveSkeletons()
+    static void ShowPrompt(int moves)
     {
-        for (int i = 0; i < skeletons.Length; i++)
-        {
-            var (r, c) = skeletons[i];
-            grid[r, c] = ' ';
-            int dr = Math.Sign(playerRow - r);
-            int dc = Math.Sign(playerCol - c);
-            int newR = r + dr;
-            int newC = c + dc;
+        Console.WriteLine();
+        Console.WriteLine($"ENTER MOVE {moves}");
+        Console.WriteLine("(YOU CAN GO N,S,E OR W)");
+    }
 
-            if (grid[newR, newC] == '*')
-            {
-                Console.WriteLine("\nA skeleton caught you!");
-                Environment.Exit(0);
-            }
-            if (grid[newR, newC] == '0')
-                continue; // Skeleton falls in hole
-            grid[newR, newC] = 'X';
-            skeletons[i] = (newR, newC);
-        }
+    static void Scared()
+    {
+        Console.WriteLine("URK! YOU'VE BEEN SCARED");
+        Console.WriteLine("TO DEATH BY A SKELETON");
     }
 }
 ```
 
 </details>
 
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `Graveyard` owns the grid and the rules for a step, `Skeleton` knows how to follow you, and `GravediggerGame` runs the moves. The keyboard and the screen hide behind `IPlayerInput` and `IScreen`, so the game never needs to know about them. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same graveyard.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same graveyard: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new GravediggerGame(new Graveyard(random), new ConsoleInput(), new ConsoleScreen());
+game.Run();
+```
+
+#### GravediggerGame.cs
+
+```csharp
+// The game loop: one move, maybe a hole, then the skeletons take their turn.
+public class GravediggerGame(Graveyard graveyard, IPlayerInput input, IScreen screen)
+{
+    private const int TimeLimit = 60;
+
+    public Ending Run()
+    {
+        Console.WriteLine("GRAVE DIGGER");
+
+        for (int moves = 1; ; moves++)
+        {
+            screen.Clear();
+            if (moves > TimeLimit)
+            {
+                Console.WriteLine("THE CLOCK'S STRUCK");
+                Console.WriteLine("MIDNIGHT");
+                Console.WriteLine("AGHHHHH!!!!");
+                return Ending.Midnight;
+            }
+            Console.WriteLine(graveyard.Draw());
+
+            Direction direction;
+            while (true)
+            {
+                ShowPrompt(moves);
+                Direction? asked = AskForDirection();
+                if (asked is null) return Ending.GaveUp;
+                direction = asked.Value;
+
+                switch (graveyard.TryMove(direction))
+                {
+                    case MoveResult.Free:
+                        Console.WriteLine("YOU'RE FREE**");
+                        Console.WriteLine($"YOUR PERFORMANCE RATING IS {Rating(moves)}%");
+                        return Ending.Free;
+                    case MoveResult.FellIntoHole:
+                        Console.WriteLine("YOU'VE FALLEN INTO");
+                        Console.WriteLine("ONE OF YOUR OWN HOLES");
+                        return Ending.FellIntoHole;
+                    case MoveResult.Scared:
+                        TellAboutSkeleton();
+                        return Ending.Scared;
+                    case MoveResult.Blocked:
+                        Console.WriteLine("THAT WAY'S BLOCKED");
+                        continue;
+                }
+                break; // Moved
+            }
+
+            if (graveyard.HolesLeft > 0)
+            {
+                Console.WriteLine();
+                Console.WriteLine("WOULD YOU LIKE TO DIG");
+                Console.WriteLine("A HOLE (Y OR N)");
+
+                string? answer = input.AskForLine();
+                if (answer is null) return Ending.GaveUp;
+                if (answer == "Y") graveyard.DigHole();
+            }
+
+            if (graveyard.SkeletonsCatchYou(direction))
+            {
+                TellAboutSkeleton();
+                return Ending.Scared;
+            }
+        }
+    }
+
+    private int Rating(int moves) => (TimeLimit - moves) * (96 + graveyard.HolesLeft) / TimeLimit;
+
+    private static void ShowPrompt(int moves)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"ENTER MOVE {moves}");
+        Console.WriteLine("(YOU CAN GO N,S,E OR W)");
+    }
+
+    // Keeps asking until it gets N, E, S or W. Returns null when the input ends.
+    private Direction? AskForDirection()
+    {
+        while (true)
+        {
+            string? line = input.AskForLine();
+            if (line is null) return null;
+
+            switch (line)
+            {
+                case "N": return Direction.North;
+                case "E": return Direction.East;
+                case "S": return Direction.South;
+                case "W": return Direction.West;
+            }
+        }
+    }
+
+    private static void TellAboutSkeleton()
+    {
+        Console.WriteLine("URK! YOU'VE BEEN SCARED");
+        Console.WriteLine("TO DEATH BY A SKELETON");
+    }
+}
+```
+
+#### Graveyard.cs
+
+```csharp
+// The graveyard: 10 rows by 20 columns. Row and column 0 are never used, so
+// the numbers match the BASIC arrays.
+public class Graveyard
+{
+    public const char Space = ' ', Player = '*', Stone = '+', Hole = 'O', Wall = ':', SkeletonMark = 'X';
+
+    private readonly char[,] cells = new char[12, 22];
+    private readonly List<Skeleton> skeletons = [new(4, 19), new(3, 19), new(2, 19)];
+    private int row = 2, col = 2;
+    private int drawnRow = 2, drawnCol = 2; // Where you stood when the screen was drawn
+
+    public int HolesLeft { get; private set; } = 5;
+
+    public Graveyard(Random random)
+    {
+        for (int r = 0; r < 12; r++)
+            for (int c = 0; c < 22; c++)
+                cells[r, c] = Space;
+        for (int r = 1; r <= 10; r++)
+            cells[r, 1] = cells[r, 20] = Wall;
+        for (int c = 1; c <= 20; c++)
+            cells[1, c] = cells[10, c] = Wall;
+        cells[9, 20] = Space; // The gap in the wall: the way out
+
+        for (int i = 0; i < 20; i++)
+            cells[random.Next(2, 9), random.Next(3, 18)] = Stone;
+    }
+
+    public char At(int r, int c) => cells[r, c];
+
+    public string Draw()
+    {
+        foreach (var skeleton in skeletons)
+            cells[skeleton.Row, skeleton.Col] = SkeletonMark;
+        cells[row, col] = Player;
+        drawnRow = row;
+        drawnCol = col;
+
+        var lines = new List<string>();
+        for (int r = 1; r <= 10; r++)
+        {
+            var line = new char[20];
+            for (int c = 1; c <= 20; c++)
+                line[c - 1] = cells[r, c];
+            lines.Add(new string(line));
+        }
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    public MoveResult TryMove(Direction direction)
+    {
+        int newRow = row + (direction == Direction.South ? 1 : 0) - (direction == Direction.North ? 1 : 0);
+        int newCol = col + (direction == Direction.East ? 1 : 0) - (direction == Direction.West ? 1 : 0);
+
+        char target = cells[newRow, newCol];
+        if (direction == Direction.East && target == Space && col == 19)
+            return MoveResult.Free;
+        if (target == Hole)
+            return MoveResult.FellIntoHole;
+        if (target == SkeletonMark)
+            return MoveResult.Scared;
+        if (target != Space)
+            return MoveResult.Blocked;
+
+        cells[row, col] = Space;
+        row = newRow;
+        col = newCol;
+        cells[row, col] = Player;
+        return MoveResult.Moved;
+    }
+
+    // The hole goes where you stood before your last step
+    public void DigHole()
+    {
+        HolesLeft--;
+        cells[drawnRow, drawnCol] = Hole;
+    }
+
+    // Moves the skeletons and returns true if one of them has reached you
+    public bool SkeletonsCatchYou(Direction youWent)
+    {
+        foreach (var skeleton in skeletons)
+        {
+            if (skeleton.IsNextToYou(this))
+                return true;
+
+            int oldRow = skeleton.Row, oldCol = skeleton.Col;
+            if (skeleton.Follow(this, youWent, col))
+                cells[oldRow, oldCol] = Space;
+        }
+        return false;
+    }
+}
+```
+
+#### Skeleton.cs
+
+```csharp
+// A skeleton knows where it is and how it follows you. It never moves on its
+// own: it only moves when you step east, north or south.
+public class Skeleton(int row, int col)
+{
+    public int Row { get; private set; } = row;
+    public int Col { get; private set; } = col;
+
+    public bool IsNextToYou(Graveyard graveyard) =>
+        graveyard.At(Row, Col + 1) == Graveyard.Player ||
+        graveyard.At(Row, Col - 1) == Graveyard.Player ||
+        graveyard.At(Row - 1, Col) == Graveyard.Player ||
+        graveyard.At(Row + 1, Col) == Graveyard.Player;
+
+    // Takes one step if it can, and returns true if it did
+    public bool Follow(Graveyard graveyard, Direction youWent, int yourCol)
+    {
+        if (youWent == Direction.South && graveyard.At(Row + 1, Col) == Graveyard.Space) Row++;
+        else if (youWent == Direction.North && graveyard.At(Row - 1, Col) == Graveyard.Space) Row--;
+        else if (youWent == Direction.East && graveyard.At(Row, Col + 1) == Graveyard.Space && yourCol > Col) Col++;
+        else if (youWent == Direction.East && graveyard.At(Row, Col - 1) == Graveyard.Space) Col--;
+        else return false;
+
+        return true;
+    }
+}
+```
+
+#### Direction.cs
+
+```csharp
+public enum Direction
+{
+    North,
+    East,
+    South,
+    West,
+}
+```
+
+#### MoveResult.cs
+
+```csharp
+// What happened when you tried to take a step.
+public enum MoveResult
+{
+    Moved,
+    Blocked,      // A wall or a gravestone
+    Free,         // You stepped out through the gap in the wall
+    FellIntoHole, // One of your own holes
+    Scared,       // You walked into a skeleton
+}
+```
+
+#### Ending.cs
+
+```csharp
+public enum Ending
+{
+    Free,         // Out through the gap in the wall
+    FellIntoHole, // Into one of your own holes
+    Scared,       // Scared to death by a skeleton
+    Midnight,     // More than 60 moves
+    GaveUp,       // No more input
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "give me a line, in capitals". Where it comes from
+// (keyboard, test, a very nervous grave digger) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    string? AskForLine();
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public string? AskForLine()
+    {
+        Console.Write("? ");
+        return Console.ReadLine()?.Trim().ToUpperInvariant();
+    }
+}
+```
+
+#### IScreen.cs
+
+```csharp
+// CLS, kept out of the game so a test never has to clear a real terminal.
+public interface IScreen
+{
+    void Clear();
+}
+```
+
+#### ConsoleScreen.cs
+
+```csharp
+public class ConsoleScreen : IScreen
+{
+    public void Clear() => Console.Write("\x1b[2J\x1b[H"); // Like CLS
+}
+```
+
+</details>
+
+
+---
+
 ---
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
-import os
-import time
 
-ROWS, COLS = 10, 20
+SPACE, PLAYER, STONE, HOLE, WALL, SKELETON = " ", "*", "+", "O", ":", "X"
+TIME_LIMIT = 60
 
-def print_grid(grid):
-    os.system("cls" if os.name == "nt" else "clear")
-    for row in grid:
-        print("".join(row))
 
-def gravedigger():
-    grid = [[" " for _ in range(COLS)] for _ in range(ROWS)]
-    for i in range(ROWS):
-        grid[i][0] = grid[i][-1] = ":"
-    for j in range(COLS):
-        grid[0][j] = grid[-1][j] = ":"
-    for _ in range(25):
-        grid[random.randint(1, ROWS-2)][random.randint(1, COLS-2)] = "+"
-    grid[ROWS-2][COLS-1] = " "
+def ask():
+    try:
+        return input("? ").strip().upper()
+    except EOFError:
+        return None
 
-    player = [2, 2]
-    skeletons = [[4, 4], [3, 18], [7, 15]]
-    for r, c in skeletons: grid[r][c] = "X"
-    grid[player[0]][player[1]] = "*"
-    holes = 5
-    turns = 0
 
+def show_prompt(moves):
+    print()
+    print(f"ENTER MOVE {moves}")
+    print("(YOU CAN GO N,S,E OR W)")
+
+
+def scared():
+    print("URK! YOU'VE BEEN SCARED")
+    print("TO DEATH BY A SKELETON")
+
+
+print("GRAVE DIGGER")
+
+# The graveyard is 10 rows by 20 columns. Row and column 0 are never used,
+# so the numbers match the BASIC arrays.
+board = [[SPACE] * 22 for _ in range(12)]
+for row in range(1, 11):
+    board[row][1] = board[row][20] = WALL
+for col in range(1, 21):
+    board[1][col] = board[10][col] = WALL
+board[9][20] = SPACE  # The gap in the wall: the way out
+
+for _ in range(20):
+    board[random.randint(2, 8)][random.randint(3, 17)] = STONE
+
+row, col = 2, 2                            # You
+skeletons = [[4, 19], [3, 19], [2, 19]]    # Row and column of each skeleton
+moves = 0
+holes_left = 5
+last_row, last_col = row, col              # Where you stood when the screen was drawn
+
+while True:
+    for skeleton in skeletons:
+        board[skeleton[0]][skeleton[1]] = SKELETON
+    board[row][col] = PLAYER
+
+    print("\x1b[2J\x1b[H", end="")           # Clear the screen, like CLS
+    last_row, last_col = row, col
+    moves += 1
+    if moves > TIME_LIMIT:
+        print("THE CLOCK'S STRUCK")
+        print("MIDNIGHT")
+        print("AGHHHHH!!!!")
+        break
+    for line in board[1:11]:
+        print("".join(line[1:21]))
+
+    show_prompt(moves)
     while True:
-        print_grid(grid)
-        print(f"Holes left: {holes}")
-        move = input("Move (N,S,E,W): ").upper()
-        dr, dc = {"N":(-1,0),"S":(1,0),"E":(0,1),"W":(0,-1)}.get(move,(0,0))
-        nr, nc = player[0]+dr, player[1]+dc
+        move = ask()
+        if move is None:
+            raise SystemExit  # No more input: give up quietly
+        if move not in ("N", "E", "S", "W"):
+            continue
 
-        if grid[nr][nc] in [":","+"]:
-            print("That way’s blocked!"); time.sleep(1); continue
-        if grid[nr][nc] == "0":
-            print("You fell into your own hole!"); break
-        if grid[nr][nc] == "X":
-            print("A skeleton got you!"); break
+        new_row = row + (move == "S") - (move == "N")
+        new_col = col + (move == "E") - (move == "W")
 
-        grid[player[0]][player[1]] = " "
-        player = [nr, nc]
-        grid[player[0]][player[1]] = "*"
+        if move == "E" and board[new_row][new_col] == SPACE and col == 19:
+            print("YOU'RE FREE**")
+            print(f"YOUR PERFORMANCE RATING IS {(TIME_LIMIT - moves) * (96 + holes_left) // TIME_LIMIT}%")
+            raise SystemExit
 
-        if player[1] == COLS-1:
-            print("You’re free!"); break
+        target = board[new_row][new_col]
+        if target == SPACE:
+            break
+        if target == HOLE:
+            print("YOU'VE FALLEN INTO")
+            print("ONE OF YOUR OWN HOLES")
+            raise SystemExit
+        if target == SKELETON:
+            scared()
+            raise SystemExit
+        print("THAT WAY'S BLOCKED")
+        show_prompt(moves)
 
-        if holes > 0 and input("Dig a hole? (Y/N): ").upper() == "Y":
-            grid[player[0]][player[1]] = "0"
-            holes -= 1
+    board[row][col] = SPACE
+    row, col = new_row, new_col
+    board[row][col] = PLAYER
 
-        # Move skeletons
-        for s in skeletons:
-            r, c = s
-            grid[r][c] = " "
-            dr = (player[0] > r) - (player[0] < r)
-            dc = (player[1] > c) - (player[1] < c)
-            nr, nc = r+dr, c+dc
-            if grid[nr][nc] == "*":
-                print("A skeleton caught you!"); return
-            if grid[nr][nc] == "0":
-                continue
-            grid[nr][nc] = "X"
-            s[:] = [nr, nc]
+    if holes_left > 0:
+        print()
+        print("WOULD YOU LIKE TO DIG")
+        print("A HOLE (Y OR N)")
+        answer = ask()
+        if answer is None:
+            raise SystemExit
+        if answer == "Y":
+            holes_left -= 1
+            board[last_row][last_col] = HOLE  # The hole is where you just were
 
-        turns += 1
-        if turns > 60:
-            print("The clock’s struck midnight! AGHHHHH!"); break
-
-if __name__ == "__main__":
-    gravedigger()
+    for skeleton in skeletons:
+        r, c = skeleton
+        if PLAYER in (board[r][c + 1], board[r][c - 1], board[r - 1][c], board[r + 1][c]):
+            scared()
+            raise SystemExit
+        if move == "S" and board[r + 1][c] == SPACE:
+            skeleton[0] += 1
+        elif move == "N" and board[r - 1][c] == SPACE:
+            skeleton[0] -= 1
+        elif move == "E" and board[r][c + 1] == SPACE and col > c:
+            skeleton[1] += 1
+        elif move == "E" and board[r][c - 1] == SPACE:
+            skeleton[1] -= 1
+        else:
+            continue
+        board[r][c] = SPACE
 ```
 
 </details>
@@ -461,146 +888,506 @@ if __name__ == "__main__":
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
 import java.util.Scanner;
 
 public class Gravedigger {
-    static final int ROWS = 10, COLS = 20;
-    static char[][] grid = new char[ROWS][COLS];
-    static Random rnd = new Random();
-    static int playerRow = 2, playerCol = 2;
-    static int holesLeft = 5;
-    static int turns = 0;
-    static int[][] skeletons = {{4, 4}, {3, 18}, {7, 15}};
-    static Scanner scanner = new Scanner(System.in);
+    static final char SPACE = ' ', PLAYER = '*', STONE = '+', HOLE = 'O', WALL = ':', SKELETON = 'X';
+    static final int TIME_LIMIT = 60;
+
+    // The graveyard is 10 rows by 20 columns. Row and column 0 are never
+    // used, so the numbers match the BASIC arrays.
+    static char[][] board = new char[12][22];
+    static Scanner keyboard = new Scanner(System.in);
 
     public static void main(String[] args) {
-        initGrid();
-        placeSkeletons();
-        play();
-    }
+        Random random = new Random();
 
-    static void initGrid() {
-        for (int r = 0; r < ROWS; r++)
-            for (int c = 0; c < COLS; c++)
-                grid[r][c] = ' ';
+        for (char[] line : board)
+            java.util.Arrays.fill(line, SPACE);
+        for (int r = 1; r <= 10; r++)
+            board[r][1] = board[r][20] = WALL;
+        for (int c = 1; c <= 20; c++)
+            board[1][c] = board[10][c] = WALL;
+        board[9][20] = SPACE; // The gap in the wall: the way out
 
-        for (int r = 0; r < ROWS; r++) {
-            grid[r][0] = ':';
-            grid[r][COLS - 1] = ':';
-        }
-        for (int c = 0; c < COLS; c++) {
-            grid[0][c] = ':';
-            grid[ROWS - 1][c] = ':';
-        }
+        for (int i = 0; i < 20; i++)
+            board[2 + random.nextInt(7)][3 + random.nextInt(15)] = STONE;
 
-        for (int i = 0; i < 25; i++)
-            grid[1 + rnd.nextInt(ROWS - 2)][1 + rnd.nextInt(COLS - 2)] = '+';
-        grid[ROWS - 2][COLS - 1] = ' ';
-    }
+        int row = 2, col = 2;                                      // You
+        int[][] skeletons = { { 4, 19 }, { 3, 19 }, { 2, 19 } };   // Row and column of each skeleton
+        int moves = 0;
+        int holesLeft = 5;
 
-    static void placeSkeletons() {
-        for (int[] s : skeletons)
-            grid[s[0]][s[1]] = 'X';
-        grid[playerRow][playerCol] = '*';
-    }
-
-    static void play() {
         while (true) {
-            draw();
-            System.out.println("\nHoles left: " + holesLeft);
-            System.out.print("Move (N,S,E,W): ");
-            if (!scanner.hasNextLine()) return;
-            String moveLine = scanner.nextLine().trim().toUpperCase();
-            if (moveLine.isEmpty()) continue;
-            char move = moveLine.charAt(0);
+            for (int[] skeleton : skeletons)
+                board[skeleton[0]][skeleton[1]] = SKELETON;
+            board[row][col] = PLAYER;
 
-            int newR = playerRow, newC = playerCol;
-            if (move == 'N') newR--;
-            else if (move == 'S') newR++;
-            else if (move == 'W') newC--;
-            else if (move == 'E') newC++;
-            else continue;
-
-            if (grid[newR][newC] == ':' || grid[newR][newC] == '+') {
-                System.out.println("\nThat way's blocked!");
-                continue;
-            }
-            if (grid[newR][newC] == '0') {
-                System.out.println("\nYou've fallen into your own hole!");
+            System.out.print("\u001b[2J\u001b[H"); // Clear the screen, like CLS
+            int lastRow = row, lastCol = col;       // Where you stood when the screen was drawn
+            moves++;
+            if (moves > TIME_LIMIT) {
+                System.out.println("THE CLOCK'S STRUCK");
+                System.out.println("MIDNIGHT");
+                System.out.println("AGHHHHH!!!!");
                 return;
             }
-            if (grid[newR][newC] == 'X') {
-                System.out.println("\nURK! You've been scared to death by a skeleton!");
-                return;
+            for (int r = 1; r <= 10; r++) {
+                for (int c = 1; c <= 20; c++)
+                    System.out.print(board[r][c]);
+                System.out.println();
             }
 
-            grid[playerRow][playerCol] = ' ';
-            playerRow = newR;
-            playerCol = newC;
-            grid[playerRow][playerCol] = '*';
+            showPrompt(moves);
+            String move;
+            int newRow, newCol;
+            while (true) {
+                String line = ask();
+                if (line == null) return; // No more input: give up quietly
+                if (!line.equals("N") && !line.equals("E") && !line.equals("S") && !line.equals("W"))
+                    continue;
+                move = line;
 
-            if (playerCol == COLS - 1) {
-                System.out.println("\nYou're free! Congratulations!");
-                return;
+                newRow = row + (move.equals("S") ? 1 : 0) - (move.equals("N") ? 1 : 0);
+                newCol = col + (move.equals("E") ? 1 : 0) - (move.equals("W") ? 1 : 0);
+
+                if (move.equals("E") && board[newRow][newCol] == SPACE && col == 19) {
+                    System.out.println("YOU'RE FREE**");
+                    int rating = (TIME_LIMIT - moves) * (96 + holesLeft) / TIME_LIMIT;
+                    System.out.println("YOUR PERFORMANCE RATING IS " + rating + "%");
+                    return;
+                }
+
+                char target = board[newRow][newCol];
+                if (target == SPACE)
+                    break;
+                if (target == HOLE) {
+                    System.out.println("YOU'VE FALLEN INTO");
+                    System.out.println("ONE OF YOUR OWN HOLES");
+                    return;
+                }
+                if (target == SKELETON) {
+                    scared();
+                    return;
+                }
+                System.out.println("THAT WAY'S BLOCKED");
+                showPrompt(moves);
             }
+
+            board[row][col] = SPACE;
+            row = newRow;
+            col = newCol;
+            board[row][col] = PLAYER;
 
             if (holesLeft > 0) {
-                System.out.print("\nDo you want to dig a hole? (Y/N): ");
-                if (!scanner.hasNextLine()) return;
-                String dig = scanner.nextLine().trim().toUpperCase();
-                if (dig.equals("Y")) {
-                    grid[playerRow][playerCol] = '0';
+                System.out.println();
+                System.out.println("WOULD YOU LIKE TO DIG");
+                System.out.println("A HOLE (Y OR N)");
+                String answer = ask();
+                if (answer == null) return;
+                if (answer.equals("Y")) {
                     holesLeft--;
+                    board[lastRow][lastCol] = HOLE; // The hole is where you just were
                 }
             }
 
-            if (!moveSkeletons()) return;
-            turns++;
-
-            if (turns > 60) {
-                System.out.println("\nThe clock's struck midnight! AGHHHHH!");
-                return;
+            for (int[] skeleton : skeletons) {
+                int r = skeleton[0], c = skeleton[1];
+                if (board[r][c + 1] == PLAYER || board[r][c - 1] == PLAYER ||
+                    board[r - 1][c] == PLAYER || board[r + 1][c] == PLAYER) {
+                    scared();
+                    return;
+                }
+                if (move.equals("S") && board[r + 1][c] == SPACE) skeleton[0]++;
+                else if (move.equals("N") && board[r - 1][c] == SPACE) skeleton[0]--;
+                else if (move.equals("E") && board[r][c + 1] == SPACE && col > c) skeleton[1]++;
+                else if (move.equals("E") && board[r][c - 1] == SPACE) skeleton[1]--;
+                else continue; // This skeleton stays where it is
+                board[r][c] = SPACE;
             }
         }
     }
 
-    static void draw() {
-        for (int r = 0; r < ROWS; r++) {
-            StringBuilder sb = new StringBuilder();
-            for (int c = 0; c < COLS; c++)
-                sb.append(grid[r][c]);
-            System.out.println(sb);
-        }
+    static String ask() {
+        System.out.print("? ");
+        System.out.flush();
+        if (!keyboard.hasNextLine()) return null;
+        return keyboard.nextLine().trim().toUpperCase();
     }
 
-    static boolean moveSkeletons() {
-        for (int[] s : skeletons) {
-            int r = s[0], c = s[1];
-            grid[r][c] = ' ';
-            int dr = Integer.signum(playerRow - r);
-            int dc = Integer.signum(playerCol - c);
-            int newR = r + dr, newC = c + dc;
+    static void showPrompt(int moves) {
+        System.out.println();
+        System.out.println("ENTER MOVE " + moves);
+        System.out.println("(YOU CAN GO N,S,E OR W)");
+    }
 
-            if (grid[newR][newC] == '*') {
-                System.out.println("\nA skeleton caught you!");
-                return false;
-            }
-            if (grid[newR][newC] == '0') {
-                continue;
-            }
-            grid[newR][newC] = 'X';
-            s[0] = newR;
-            s[1] = newC;
-        }
-        return true;
+    static void scared() {
+        System.out.println("URK! YOU'VE BEEN SCARED");
+        System.out.println("TO DEATH BY A SKELETON");
     }
 }
 ```
 
 </details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same graveyard.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same graveyard: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        GravediggerGame game = new GravediggerGame(new Graveyard(random), new ConsoleInput(), new ConsoleScreen());
+        game.run();
+    }
+}
+```
+
+#### GravediggerGame.java
+
+```java
+import java.util.Optional;
+
+// The game loop: one move, maybe a hole, then the skeletons take their turn.
+public class GravediggerGame {
+    private static final int TIME_LIMIT = 60;
+
+    private final Graveyard graveyard;
+    private final PlayerInput input;
+    private final Screen screen;
+
+    public GravediggerGame(Graveyard graveyard, PlayerInput input, Screen screen) {
+        this.graveyard = graveyard;
+        this.input = input;
+        this.screen = screen;
+    }
+
+    public Ending run() {
+        System.out.println("GRAVE DIGGER");
+
+        for (int moves = 1; ; moves++) {
+            screen.clear();
+            if (moves > TIME_LIMIT) {
+                System.out.println("THE CLOCK'S STRUCK");
+                System.out.println("MIDNIGHT");
+                System.out.println("AGHHHHH!!!!");
+                return Ending.MIDNIGHT;
+            }
+            System.out.println(graveyard.draw());
+
+            Direction direction;
+            while (true) {
+                showPrompt(moves);
+                Optional<Direction> asked = askForDirection();
+                if (asked.isEmpty()) return Ending.GAVE_UP;
+                direction = asked.get();
+
+                MoveResult result = graveyard.tryMove(direction);
+                if (result == MoveResult.FREE) {
+                    System.out.println("YOU'RE FREE**");
+                    System.out.println("YOUR PERFORMANCE RATING IS " + rating(moves) + "%");
+                    return Ending.FREE;
+                }
+                if (result == MoveResult.FELL_INTO_HOLE) {
+                    System.out.println("YOU'VE FALLEN INTO");
+                    System.out.println("ONE OF YOUR OWN HOLES");
+                    return Ending.FELL_INTO_HOLE;
+                }
+                if (result == MoveResult.SCARED) {
+                    tellAboutSkeleton();
+                    return Ending.SCARED;
+                }
+                if (result == MoveResult.MOVED)
+                    break;
+                System.out.println("THAT WAY'S BLOCKED");
+            }
+
+            if (graveyard.getHolesLeft() > 0) {
+                System.out.println();
+                System.out.println("WOULD YOU LIKE TO DIG");
+                System.out.println("A HOLE (Y OR N)");
+
+                Optional<String> answer = input.askForLine();
+                if (answer.isEmpty()) return Ending.GAVE_UP;
+                if (answer.get().equals("Y")) graveyard.digHole();
+            }
+
+            if (graveyard.skeletonsCatchYou(direction)) {
+                tellAboutSkeleton();
+                return Ending.SCARED;
+            }
+        }
+    }
+
+    private int rating(int moves) {
+        return (TIME_LIMIT - moves) * (96 + graveyard.getHolesLeft()) / TIME_LIMIT;
+    }
+
+    private static void showPrompt(int moves) {
+        System.out.println();
+        System.out.println("ENTER MOVE " + moves);
+        System.out.println("(YOU CAN GO N,S,E OR W)");
+    }
+
+    // Keeps asking until it gets N, E, S or W. Empty when the input ends.
+    private Optional<Direction> askForDirection() {
+        while (true) {
+            Optional<String> line = input.askForLine();
+            if (line.isEmpty()) return Optional.empty();
+
+            switch (line.get()) {
+                case "N": return Optional.of(Direction.NORTH);
+                case "E": return Optional.of(Direction.EAST);
+                case "S": return Optional.of(Direction.SOUTH);
+                case "W": return Optional.of(Direction.WEST);
+                default: break;
+            }
+        }
+    }
+
+    private static void tellAboutSkeleton() {
+        System.out.println("URK! YOU'VE BEEN SCARED");
+        System.out.println("TO DEATH BY A SKELETON");
+    }
+}
+```
+
+#### Graveyard.java
+
+```java
+import java.util.List;
+import java.util.Random;
+
+// The graveyard: 10 rows by 20 columns. Row and column 0 are never used, so
+// the numbers match the BASIC arrays.
+public class Graveyard {
+    public static final char SPACE = ' ', PLAYER = '*', STONE = '+', HOLE = 'O', WALL = ':', SKELETON_MARK = 'X';
+
+    private final char[][] cells = new char[12][22];
+    private final List<Skeleton> skeletons = List.of(new Skeleton(4, 19), new Skeleton(3, 19), new Skeleton(2, 19));
+    private int row = 2, col = 2;
+    private int drawnRow = 2, drawnCol = 2; // Where you stood when the screen was drawn
+    private int holesLeft = 5;
+
+    public Graveyard(Random random) {
+        for (char[] line : cells)
+            java.util.Arrays.fill(line, SPACE);
+        for (int r = 1; r <= 10; r++)
+            cells[r][1] = cells[r][20] = WALL;
+        for (int c = 1; c <= 20; c++)
+            cells[1][c] = cells[10][c] = WALL;
+        cells[9][20] = SPACE; // The gap in the wall: the way out
+
+        for (int i = 0; i < 20; i++)
+            cells[2 + random.nextInt(7)][3 + random.nextInt(15)] = STONE;
+    }
+
+    public int getHolesLeft() { return holesLeft; }
+
+    public char at(int r, int c) { return cells[r][c]; }
+
+    public String draw() {
+        for (Skeleton skeleton : skeletons)
+            cells[skeleton.getRow()][skeleton.getCol()] = SKELETON_MARK;
+        cells[row][col] = PLAYER;
+        drawnRow = row;
+        drawnCol = col;
+
+        StringBuilder text = new StringBuilder();
+        for (int r = 1; r <= 10; r++) {
+            text.append(new String(cells[r], 1, 20));
+            if (r < 10) text.append(System.lineSeparator());
+        }
+        return text.toString();
+    }
+
+    public MoveResult tryMove(Direction direction) {
+        int newRow = row + (direction == Direction.SOUTH ? 1 : 0) - (direction == Direction.NORTH ? 1 : 0);
+        int newCol = col + (direction == Direction.EAST ? 1 : 0) - (direction == Direction.WEST ? 1 : 0);
+
+        char target = cells[newRow][newCol];
+        if (direction == Direction.EAST && target == SPACE && col == 19)
+            return MoveResult.FREE;
+        if (target == HOLE)
+            return MoveResult.FELL_INTO_HOLE;
+        if (target == SKELETON_MARK)
+            return MoveResult.SCARED;
+        if (target != SPACE)
+            return MoveResult.BLOCKED;
+
+        cells[row][col] = SPACE;
+        row = newRow;
+        col = newCol;
+        cells[row][col] = PLAYER;
+        return MoveResult.MOVED;
+    }
+
+    // The hole goes where you stood before your last step
+    public void digHole() {
+        holesLeft--;
+        cells[drawnRow][drawnCol] = HOLE;
+    }
+
+    // Moves the skeletons and returns true if one of them has reached you
+    public boolean skeletonsCatchYou(Direction youWent) {
+        for (Skeleton skeleton : skeletons) {
+            if (skeleton.isNextToYou(this))
+                return true;
+
+            int oldRow = skeleton.getRow(), oldCol = skeleton.getCol();
+            if (skeleton.follow(this, youWent, col))
+                cells[oldRow][oldCol] = SPACE;
+        }
+        return false;
+    }
+}
+```
+
+#### Skeleton.java
+
+```java
+// A skeleton knows where it is and how it follows you. It never moves on its
+// own: it only moves when you step east, north or south.
+public class Skeleton {
+    private int row;
+    private int col;
+
+    public Skeleton(int row, int col) {
+        this.row = row;
+        this.col = col;
+    }
+
+    public int getRow() { return row; }
+    public int getCol() { return col; }
+
+    public boolean isNextToYou(Graveyard graveyard) {
+        return graveyard.at(row, col + 1) == Graveyard.PLAYER
+            || graveyard.at(row, col - 1) == Graveyard.PLAYER
+            || graveyard.at(row - 1, col) == Graveyard.PLAYER
+            || graveyard.at(row + 1, col) == Graveyard.PLAYER;
+    }
+
+    // Takes one step if it can, and returns true if it did
+    public boolean follow(Graveyard graveyard, Direction youWent, int yourCol) {
+        if (youWent == Direction.SOUTH && graveyard.at(row + 1, col) == Graveyard.SPACE) row++;
+        else if (youWent == Direction.NORTH && graveyard.at(row - 1, col) == Graveyard.SPACE) row--;
+        else if (youWent == Direction.EAST && graveyard.at(row, col + 1) == Graveyard.SPACE && yourCol > col) col++;
+        else if (youWent == Direction.EAST && graveyard.at(row, col - 1) == Graveyard.SPACE) col--;
+        else return false;
+
+        return true;
+    }
+}
+```
+
+#### Direction.java
+
+```java
+public enum Direction {
+    NORTH,
+    EAST,
+    SOUTH,
+    WEST
+}
+```
+
+#### MoveResult.java
+
+```java
+// What happened when you tried to take a step.
+public enum MoveResult {
+    MOVED,
+    BLOCKED,        // A wall or a gravestone
+    FREE,           // You stepped out through the gap in the wall
+    FELL_INTO_HOLE, // One of your own holes
+    SCARED          // You walked into a skeleton
+}
+```
+
+#### Ending.java
+
+```java
+public enum Ending {
+    FREE,           // Out through the gap in the wall
+    FELL_INTO_HOLE, // Into one of your own holes
+    SCARED,         // Scared to death by a skeleton
+    MIDNIGHT,       // More than 60 moves
+    GAVE_UP         // No more input
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The game only needs "give me a line, in capitals". Where it comes from
+// (keyboard, test, a very nervous grave digger) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<String> askForLine();
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<String> askForLine() {
+        System.out.print("? ");
+        System.out.flush();
+
+        if (!scanner.hasNextLine())
+            return Optional.empty();
+
+        return Optional.of(scanner.nextLine().trim().toUpperCase());
+    }
+}
+```
+
+#### Screen.java
+
+```java
+// CLS, kept out of the game so a test never has to clear a real terminal.
+public interface Screen {
+    void clear();
+}
+```
+
+#### ConsoleScreen.java
+
+```java
+public class ConsoleScreen implements Screen {
+    @Override
+    public void clear() {
+        System.out.print("\u001b[2J\u001b[H"); // Like CLS
+    }
+}
+```
+
+</details>
+
+
+---
 
 ---
 
@@ -608,148 +1395,157 @@ public class Gravedigger {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
-#include <cstdlib>
-#include <ctime>
-#include <algorithm>
+#include <random>
+#include <cctype>
+using namespace std;
 
-const int ROWS = 10, COLS = 20;
-char grid[ROWS][COLS];
-int playerRow = 2, playerCol = 2;
-int holesLeft = 5;
-int turns = 0;
-int skeletons[3][2] = {{4, 4}, {3, 18}, {7, 15}};
+const char SPACE = ' ', PLAYER = '*', STONE = '+', HOLE = 'O', WALL = ':', SKELETON = 'X';
+const int TIME_LIMIT = 60;
 
-int sign(int x) {
-    if (x > 0) return 1;
-    if (x < 0) return -1;
-    return 0;
-}
+// The graveyard is 10 rows by 20 columns. Row and column 0 are never
+// used, so the numbers match the BASIC arrays.
+char board[12][22];
 
-void initGrid() {
-    for (int r = 0; r < ROWS; r++)
-        for (int c = 0; c < COLS; c++)
-            grid[r][c] = ' ';
-
-    for (int r = 0; r < ROWS; r++) {
-        grid[r][0] = ':';
-        grid[r][COLS - 1] = ':';
-    }
-    for (int c = 0; c < COLS; c++) {
-        grid[0][c] = ':';
-        grid[ROWS - 1][c] = ':';
-    }
-
-    for (int i = 0; i < 25; i++)
-        grid[1 + rand() % (ROWS - 2)][1 + rand() % (COLS - 2)] = '+';
-    grid[ROWS - 2][COLS - 1] = ' ';
-}
-
-void placeSkeletons() {
-    for (auto &s : skeletons)
-        grid[s[0]][s[1]] = 'X';
-    grid[playerRow][playerCol] = '*';
-}
-
-void draw() {
-    for (int r = 0; r < ROWS; r++) {
-        for (int c = 0; c < COLS; c++)
-            std::cout << grid[r][c];
-        std::cout << std::endl;
-    }
-}
-
-bool moveSkeletons() {
-    for (auto &s : skeletons) {
-        int r = s[0], c = s[1];
-        grid[r][c] = ' ';
-        int dr = sign(playerRow - r);
-        int dc = sign(playerCol - c);
-        int newR = r + dr, newC = c + dc;
-
-        if (grid[newR][newC] == '*') {
-            std::cout << "\nA skeleton caught you!" << std::endl;
-            return false;
-        }
-        if (grid[newR][newC] == '0') {
-            continue;
-        }
-        grid[newR][newC] = 'X';
-        s[0] = newR;
-        s[1] = newC;
-    }
+bool ask(string& answer)
+{
+    cout << "? " << flush;
+    if (!getline(cin, answer)) return false;
+    size_t first = answer.find_first_not_of(" \t\r");
+    size_t last = answer.find_last_not_of(" \t\r");
+    answer = first == string::npos ? "" : answer.substr(first, last - first + 1);
+    for (char& ch : answer) ch = toupper(static_cast<unsigned char>(ch));
     return true;
 }
 
-int main() {
-    srand(time(0));
-    initGrid();
-    placeSkeletons();
+void showPrompt(int moves)
+{
+    cout << "\nENTER MOVE " << moves << "\n(YOU CAN GO N,S,E OR W)\n";
+}
 
-    while (true) {
-        draw();
-        std::cout << "\nHoles left: " << holesLeft << std::endl;
-        std::cout << "Move (N,S,E,W): ";
-        std::string line;
-        if (!std::getline(std::cin, line)) return 0;
-        std::transform(line.begin(), line.end(), line.begin(), ::toupper);
-        if (line.empty()) continue;
-        char move = line[0];
+void scared()
+{
+    cout << "URK! YOU'VE BEEN SCARED\nTO DEATH BY A SKELETON\n";
+}
 
-        int newR = playerRow, newC = playerCol;
-        if (move == 'N') newR--;
-        else if (move == 'S') newR++;
-        else if (move == 'W') newC--;
-        else if (move == 'E') newC++;
-        else continue;
+int main()
+{
+    random_device device;
+    mt19937 random(device());
 
-        if (grid[newR][newC] == ':' || grid[newR][newC] == '+') {
-            std::cout << "\nThat way's blocked!" << std::endl;
-            continue;
-        }
-        if (grid[newR][newC] == '0') {
-            std::cout << "\nYou've fallen into your own hole!" << std::endl;
+    for (auto& line : board)
+        for (char& cell : line)
+            cell = SPACE;
+    for (int r = 1; r <= 10; r++)
+        board[r][1] = board[r][20] = WALL;
+    for (int c = 1; c <= 20; c++)
+        board[1][c] = board[10][c] = WALL;
+    board[9][20] = SPACE; // The gap in the wall: the way out
+
+    for (int i = 0; i < 20; i++)
+        board[uniform_int_distribution<int>(2, 8)(random)][uniform_int_distribution<int>(3, 17)(random)] = STONE;
+
+    int row = 2, col = 2;                                      // You
+    int skeletons[3][2] = { { 4, 19 }, { 3, 19 }, { 2, 19 } }; // Row and column of each skeleton
+    int moves = 0;
+    int holesLeft = 5;
+
+    while (true)
+    {
+        for (auto& skeleton : skeletons)
+            board[skeleton[0]][skeleton[1]] = SKELETON;
+        board[row][col] = PLAYER;
+
+        cout << "\x1b[2J\x1b[H"; // Clear the screen, like CLS
+        int lastRow = row, lastCol = col; // Where you stood when the screen was drawn
+        moves++;
+        if (moves > TIME_LIMIT)
+        {
+            cout << "THE CLOCK'S STRUCK\nMIDNIGHT\nAGHHHHH!!!!\n";
             return 0;
         }
-        if (grid[newR][newC] == 'X') {
-            std::cout << "\nURK! You've been scared to death by a skeleton!" << std::endl;
-            return 0;
+        for (int r = 1; r <= 10; r++)
+        {
+            for (int c = 1; c <= 20; c++)
+                cout << board[r][c];
+            cout << "\n";
         }
 
-        grid[playerRow][playerCol] = ' ';
-        playerRow = newR;
-        playerCol = newC;
-        grid[playerRow][playerCol] = '*';
+        showPrompt(moves);
+        string move;
+        int newRow, newCol;
+        while (true)
+        {
+            if (!ask(move)) return 0; // No more input: give up quietly
+            if (move != "N" && move != "E" && move != "S" && move != "W")
+                continue;
 
-        if (playerCol == COLS - 1) {
-            std::cout << "\nYou're free! Congratulations!" << std::endl;
-            return 0;
+            newRow = row + (move == "S") - (move == "N");
+            newCol = col + (move == "E") - (move == "W");
+
+            if (move == "E" && board[newRow][newCol] == SPACE && col == 19)
+            {
+                cout << "YOU'RE FREE**\n";
+                int rating = (TIME_LIMIT - moves) * (96 + holesLeft) / TIME_LIMIT;
+                cout << "YOUR PERFORMANCE RATING IS " << rating << "%\n";
+                return 0;
+            }
+
+            char target = board[newRow][newCol];
+            if (target == SPACE)
+                break;
+            if (target == HOLE)
+            {
+                cout << "YOU'VE FALLEN INTO\nONE OF YOUR OWN HOLES\n";
+                return 0;
+            }
+            if (target == SKELETON)
+            {
+                scared();
+                return 0;
+            }
+            cout << "THAT WAY'S BLOCKED\n";
+            showPrompt(moves);
         }
 
-        if (holesLeft > 0) {
-            std::cout << "\nDo you want to dig a hole? (Y/N): ";
-            std::string dig;
-            if (!std::getline(std::cin, dig)) return 0;
-            std::transform(dig.begin(), dig.end(), dig.begin(), ::toupper);
-            if (dig == "Y") {
-                grid[playerRow][playerCol] = '0';
+        board[row][col] = SPACE;
+        row = newRow;
+        col = newCol;
+        board[row][col] = PLAYER;
+
+        if (holesLeft > 0)
+        {
+            cout << "\nWOULD YOU LIKE TO DIG\nA HOLE (Y OR N)\n";
+            string answer;
+            if (!ask(answer)) return 0;
+            if (answer == "Y")
+            {
                 holesLeft--;
+                board[lastRow][lastCol] = HOLE; // The hole is where you just were
             }
         }
 
-        if (!moveSkeletons()) return 0;
-        turns++;
-
-        if (turns > 60) {
-            std::cout << "\nThe clock's struck midnight! AGHHHHH!" << std::endl;
-            return 0;
+        for (auto& skeleton : skeletons)
+        {
+            int r = skeleton[0], c = skeleton[1];
+            if (board[r][c + 1] == PLAYER || board[r][c - 1] == PLAYER ||
+                board[r - 1][c] == PLAYER || board[r + 1][c] == PLAYER)
+            {
+                scared();
+                return 0;
+            }
+            if (move == "S" && board[r + 1][c] == SPACE) skeleton[0]++;
+            else if (move == "N" && board[r - 1][c] == SPACE) skeleton[0]--;
+            else if (move == "E" && board[r][c + 1] == SPACE && col > c) skeleton[1]++;
+            else if (move == "E" && board[r][c - 1] == SPACE) skeleton[1]--;
+            else continue; // This skeleton stays where it is
+            board[r][c] = SPACE;
         }
     }
-
-    return 0;
 }
 ```
 
@@ -759,10 +1555,18 @@ int main() {
 
 ## Explanation
 
-You navigate a graveyard filled with tombstones, skeletons, and danger.
-Each move takes effort, and digging holes can help you trap skeletons — but too many holes can trap **you** instead.
-Skeletons move after every turn, slowly closing in.
-Survive long enough to reach the graveyard’s edge before midnight.
+You are `*` in a graveyard of 10 rows by 20 columns. You start in the top left corner, three skeletons (`X`) wait in the right-hand column, and 20 gravestones (`+`) are scattered across the middle. The only way out is the gap in the wall on row 9, on the right.
+
+Every move you type `N`, `S`, `E` or `W`. A move into a wall or a gravestone is "blocked" and does not cost anything, because the program jumps back to the `INPUT` without counting. Step into a skeleton or one of your own holes and the game is over. After each move you may dig a hole (at most five). The hole is dug on the square you just left, because the program remembers where you stood when the screen was drawn (`R` and `S`). You have 60 moves until midnight.
+
+A few things about the original:
+
+- Skeletons only move when you go north, south or east. Walk west and they stand still.
+- A skeleton can only step onto an empty square. That means your holes never swallow a skeleton, they only get in its way. The story says you trap them, but the listing does not.
+- A skeleton next to you ends the game before it moves. That is the check on lines 1140 to 1170.
+- The rating is `INT((60-W)/60*(96+X))`. `W` is the move number and `X` is the number of holes you have left, so the fewer moves you use and the fewer holes you dig, the higher it gets.
+- The book's listing is the ZX81 listing and the lines marked with symbols are conversions for other computers, so there are no extra ZX81 lines to add.
+- Line 140 sets `C=CODE("O")` for the holes. In the scan the letter looks like a capital O, and the story calls it `0`. We use the letter.
 
 ---
 
