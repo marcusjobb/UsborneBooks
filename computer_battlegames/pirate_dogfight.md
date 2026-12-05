@@ -60,12 +60,13 @@ graph TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 CLS
 20 PRINT "PIRATE DOGFIGHT"
-30 LET V=INT(RND*11)-5
-40 LET S=-INT(RND*3)+1
+30 LET V=INT(RND*11-5)
+40 LET S=-INT(RND*3+1)
 50 IF ABS(S)>20 THEN GOTO 230
 60 CLS
 70 PRINT "YOU ARE ";
@@ -80,19 +81,28 @@ graph TD
 160 IF I$="A" THEN LET V=V+1
 170 IF I$="D" THEN LET V=V-1
 180 IF I$="F" AND S=0 THEN GOTO 250
-190 IF I$="" THEN GOTO 150
-200 LET S=S-V
-210 GOTO 50
+190 LET S=S+V
+200 FOR I=1 TO 20
+210 NEXT I
+220 GOTO 50
 230 PRINT "YOU LOST SIGHT OF HIM"
-240 STOP
-250 PRINT "YOU HIT HIM!"
-260 STOP
+240 GOTO 330
+250 IF ABS(V)<2 THEN GOTO 290
+260 PRINT "YOU ONLY MANAGED TO"
+270 PRINT "SCARE HIM."
+280 GOTO 40
+290 IF RND>.7 THEN GOTO 320
+300 PRINT "YOU SHOT HIM DOWN"
+310 GOTO 330
+320 PRINT "HE SHOT FIRST"
+330 STOP
 ```
 
 </details>
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
@@ -103,12 +113,11 @@ class PirateDogfight
     {
         Console.WriteLine("PIRATE DOGFIGHT");
         Random random = new Random();
-        int speed = random.Next(-5, 6);
-        int distance = random.Next(-2, 2);
+        int speed = random.Next(-5, 6);         // Your speed compared to the pirate
+        int distance = -random.Next(1, 4);      // Negative: you start behind him
 
         while (Math.Abs(distance) <= 20)
         {
-            Console.Clear();
             Console.Write("YOU ARE ");
             if (distance < 0) Console.WriteLine("BEHIND");
             else if (distance > 0) Console.WriteLine("AHEAD");
@@ -119,18 +128,30 @@ class PirateDogfight
             else if (speed < 0) Console.WriteLine("SLOWER");
             else Console.WriteLine("SAME");
 
-            Console.WriteLine("Press A to accelerate, D to decelerate, F to fire.");
-            string input = Console.ReadLine().ToUpper();
+            // The ZX81 read the keyboard without waiting. Here each Enter is one tick.
+            Console.Write("A = accelerate, D = decelerate, F = fire, Enter = wait: ");
+            string? line = Console.ReadLine();
+            if (line is null) return; // No more input: give up quietly
+            string input = line.Trim().ToUpper();
 
             if (input == "A") speed++;
-            else if (input == "D") speed--;
-            else if (input == "F" && distance == 0)
+            if (input == "D") speed--;
+
+            if (input == "F" && distance == 0)
             {
-                Console.WriteLine("YOU HIT HIM!");
-                return;
+                if (Math.Abs(speed) < 2)
+                {
+                    Console.WriteLine(random.NextDouble() > 0.7 ? "HE SHOT FIRST" : "YOU SHOT HIM DOWN");
+                    return;
+                }
+
+                Console.WriteLine("YOU ONLY MANAGED TO");
+                Console.WriteLine("SCARE HIM.");
+                distance = -random.Next(1, 4);
+                continue;
             }
 
-            distance -= speed;
+            distance += speed;
         }
 
         Console.WriteLine("YOU LOST SIGHT OF HIM");
@@ -141,15 +162,210 @@ class PirateDogfight
 </details>
 
 <details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `PirateChase` keeps track of the gap and the speed, `Cannon` decides what happens when you fire, `Dogfight` runs the ticks, and the keyboard hides behind `IPlayerInput` and turns keys into a `PilotCommand`. It is longer than the straight conversion. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same dogfight.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same dogfight: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new Dogfight(new PirateChase(random), new Cannon(random), new ConsoleInput());
+game.Run();
+```
+
+#### Dogfight.cs
+
+```csharp
+// The game loop: report the chase, let the pilot act, fly one tick.
+public class Dogfight(PirateChase chase, Cannon cannon, IPlayerInput input)
+{
+    public void Run()
+    {
+        Console.WriteLine("PIRATE DOGFIGHT");
+
+        while (!chase.HasLostSight)
+        {
+            Console.WriteLine($"YOU ARE {chase.Position}");
+            Console.WriteLine($"YOU ARE GOING {chase.Pace}");
+
+            PilotCommand? command = input.AskForCommand("A = accelerate, D = decelerate, F = fire, Enter = wait:");
+            if (command is null) return; // No more input: give up quietly
+
+            if (command == PilotCommand.Accelerate) chase.Accelerate();
+            if (command == PilotCommand.Decelerate) chase.Decelerate();
+
+            if (command == PilotCommand.Fire && chase.IsLevel)
+            {
+                if (Shoot()) return;
+                continue;
+            }
+
+            chase.Fly();
+        }
+
+        Console.WriteLine("YOU LOST SIGHT OF HIM");
+    }
+
+    // Returns true when the fight is over
+    private bool Shoot()
+    {
+        switch (cannon.Fire(chase))
+        {
+            case ShotResult.ShotHimDown:
+                Console.WriteLine("YOU SHOT HIM DOWN");
+                return true;
+
+            case ShotResult.HeShotFirst:
+                Console.WriteLine("HE SHOT FIRST");
+                return true;
+
+            default:
+                Console.WriteLine("YOU ONLY MANAGED TO");
+                Console.WriteLine("SCARE HIM.");
+                chase.StartBehind();
+                return false;
+        }
+    }
+}
+```
+
+#### PirateChase.cs
+
+```csharp
+// Where you are compared to the Sky Pirate, and how fast you close in.
+// Negative distance: you are behind him. Positive speed: you are faster.
+public class PirateChase
+{
+    private const int SightRange = 20; // Further away than this and he is gone
+
+    private readonly Random random;
+
+    public int Speed { get; private set; }
+    public int Distance { get; private set; }
+
+    public PirateChase(Random random)
+    {
+        this.random = random;
+        Speed = random.Next(-5, 6);
+        StartBehind();
+    }
+
+    public bool IsLevel => Distance == 0;
+    public bool HasLostSight => Math.Abs(Distance) > SightRange;
+
+    public void Accelerate() => Speed++;
+    public void Decelerate() => Speed--;
+
+    // One tick of flying: the gap changes by the speed difference
+    public void Fly() => Distance += Speed;
+
+    // After a scare the pirate breaks away and you start behind him again
+    public void StartBehind() => Distance = -random.Next(1, 4);
+
+    public string Position => Distance < 0 ? "BEHIND" : Distance > 0 ? "AHEAD" : "LEVEL";
+    public string Pace => Speed > 0 ? "FASTER" : Speed < 0 ? "SLOWER" : "SAME";
+}
+```
+
+#### Cannon.cs
+
+```csharp
+// Firing only works from a steady position. Even then the pirate
+// gets the first shot three times out of ten.
+public class Cannon(Random random)
+{
+    private const int SteadyEnough = 2;
+    private const double PirateIsFaster = 0.7;
+
+    public ShotResult Fire(PirateChase chase)
+    {
+        if (Math.Abs(chase.Speed) >= SteadyEnough)
+            return ShotResult.ScaredHim;
+
+        return random.NextDouble() > PirateIsFaster ? ShotResult.HeShotFirst : ShotResult.ShotHimDown;
+    }
+}
+```
+
+#### ShotResult.cs
+
+```csharp
+public enum ShotResult
+{
+    ShotHimDown,
+    HeShotFirst,
+    ScaredHim, // You fired at the wrong speed and he got away
+}
+```
+
+#### PilotCommand.cs
+
+```csharp
+public enum PilotCommand
+{
+    Wait,
+    Accelerate,
+    Decelerate,
+    Fire,
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "what does the pilot do now?". Where the answer comes
+// from (keyboard, test, a very brave autopilot) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    PilotCommand? AskForCommand(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    // The ZX81 read the keyboard without waiting. Here each Enter is one tick.
+    public PilotCommand? AskForCommand(string question)
+    {
+        Console.Write($"{question} ");
+        string? answer = Console.ReadLine();
+
+        if (answer is null)
+            return null;
+
+        return answer.Trim().ToUpper() switch
+        {
+            "A" => PilotCommand.Accelerate,
+            "D" => PilotCommand.Decelerate,
+            "F" => PilotCommand.Fire,
+            _ => PilotCommand.Wait,
+        };
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
 
 print("PIRATE DOGFIGHT")
 
-speed = random.randint(-5, 5)
-distance = random.randint(-2, 1)
+speed = random.randint(-5, 5)        # Your speed compared to the pirate
+distance = -random.randint(1, 3)     # Negative: you start behind him
 
 while abs(distance) <= 20:
     print("YOU ARE", end=" ")
@@ -168,25 +384,37 @@ while abs(distance) <= 20:
     else:
         print("SAME")
 
-    command = input("Press A to accelerate, D to decelerate, F to fire: ").upper()
+    # The ZX81 read the keyboard without waiting. Here each Enter is one tick.
+    try:
+        command = input("A = accelerate, D = decelerate, F = fire, Enter = wait: ").strip().upper()
+    except EOFError:
+        raise SystemExit  # No more input: give up quietly
 
     if command == "A":
         speed += 1
-    elif command == "D":
+    if command == "D":
         speed -= 1
-    elif command == "F" and distance == 0:
-        print("YOU HIT HIM!")
-        break
 
-    distance -= speed
-else:
-    print("YOU LOST SIGHT OF HIM")
+    if command == "F" and distance == 0:
+        if abs(speed) < 2:
+            print("HE SHOT FIRST" if random.random() > 0.7 else "YOU SHOT HIM DOWN")
+            raise SystemExit
+
+        print("YOU ONLY MANAGED TO")
+        print("SCARE HIM.")
+        distance = -random.randint(1, 3)
+        continue
+
+    distance += speed
+
+print("YOU LOST SIGHT OF HIM")
 ```
 
 </details>
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Scanner;
@@ -198,8 +426,8 @@ public class PirateDogfight {
         Random random = new Random();
 
         System.out.println("PIRATE DOGFIGHT");
-        int speed = random.nextInt(11) - 5;
-        int distance = random.nextInt(4) - 2;
+        int speed = random.nextInt(11) - 5;      // Your speed compared to the pirate
+        int distance = -(random.nextInt(3) + 1); // Negative: you start behind him
 
         while (Math.abs(distance) <= 20) {
             System.out.print("YOU ARE ");
@@ -212,22 +440,248 @@ public class PirateDogfight {
             else if (speed < 0) System.out.println("SLOWER");
             else System.out.println("SAME");
 
-            System.out.print("Press A to accelerate, D to decelerate, F to fire: ");
-            String input = scanner.next().toUpperCase();
+            // The ZX81 read the keyboard without waiting. Here each Enter is one tick.
+            System.out.print("A = accelerate, D = decelerate, F = fire, Enter = wait: ");
+            if (!scanner.hasNextLine()) return; // No more input: give up quietly
+            String input = scanner.nextLine().trim().toUpperCase();
 
             if (input.equals("A")) speed++;
-            else if (input.equals("D")) speed--;
-            else if (input.equals("F") && distance == 0) {
-                System.out.println("YOU HIT HIM!");
-                break;
+            if (input.equals("D")) speed--;
+
+            if (input.equals("F") && distance == 0) {
+                if (Math.abs(speed) < 2) {
+                    System.out.println(random.nextDouble() > 0.7 ? "HE SHOT FIRST" : "YOU SHOT HIM DOWN");
+                    return;
+                }
+
+                System.out.println("YOU ONLY MANAGED TO");
+                System.out.println("SCARE HIM.");
+                distance = -(random.nextInt(3) + 1);
+                continue;
             }
 
-            distance -= speed;
+            distance += speed;
         }
 
-        if (Math.abs(distance) > 20) {
-            System.out.println("YOU LOST SIGHT OF HIM");
+        System.out.println("YOU LOST SIGHT OF HIM");
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same dogfight.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same dogfight: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        Dogfight game = new Dogfight(new PirateChase(random), new Cannon(random), new ConsoleInput());
+        game.run();
+    }
+}
+```
+
+#### Dogfight.java
+
+```java
+import java.util.Optional;
+
+// The game loop: report the chase, let the pilot act, fly one tick.
+public class Dogfight {
+    private final PirateChase chase;
+    private final Cannon cannon;
+    private final PlayerInput input;
+
+    public Dogfight(PirateChase chase, Cannon cannon, PlayerInput input) {
+        this.chase = chase;
+        this.cannon = cannon;
+        this.input = input;
+    }
+
+    public void run() {
+        System.out.println("PIRATE DOGFIGHT");
+
+        while (!chase.hasLostSight()) {
+            System.out.println("YOU ARE " + chase.position());
+            System.out.println("YOU ARE GOING " + chase.pace());
+
+            Optional<PilotCommand> answer = input.askForCommand("A = accelerate, D = decelerate, F = fire, Enter = wait:");
+            if (answer.isEmpty()) return; // No more input: give up quietly
+            PilotCommand command = answer.get();
+
+            if (command == PilotCommand.ACCELERATE) chase.accelerate();
+            if (command == PilotCommand.DECELERATE) chase.decelerate();
+
+            if (command == PilotCommand.FIRE && chase.isLevel()) {
+                if (shoot()) return;
+                continue;
+            }
+
+            chase.fly();
         }
+
+        System.out.println("YOU LOST SIGHT OF HIM");
+    }
+
+    // Returns true when the fight is over
+    private boolean shoot() {
+        switch (cannon.fire(chase)) {
+            case SHOT_HIM_DOWN -> {
+                System.out.println("YOU SHOT HIM DOWN");
+                return true;
+            }
+            case HE_SHOT_FIRST -> {
+                System.out.println("HE SHOT FIRST");
+                return true;
+            }
+            default -> {
+                System.out.println("YOU ONLY MANAGED TO");
+                System.out.println("SCARE HIM.");
+                chase.startBehind();
+                return false;
+            }
+        }
+    }
+}
+```
+
+#### PirateChase.java
+
+```java
+import java.util.Random;
+
+// Where you are compared to the Sky Pirate, and how fast you close in.
+// Negative distance: you are behind him. Positive speed: you are faster.
+public final class PirateChase {
+    private static final int SIGHT_RANGE = 20; // Further away than this and he is gone
+
+    private final Random random;
+    private int speed;
+    private int distance;
+
+    public PirateChase(Random random) {
+        this.random = random;
+        speed = random.nextInt(11) - 5;
+        startBehind();
+    }
+
+    public int speed() { return speed; }
+    public boolean isLevel() { return distance == 0; }
+    public boolean hasLostSight() { return Math.abs(distance) > SIGHT_RANGE; }
+
+    public void accelerate() { speed++; }
+    public void decelerate() { speed--; }
+
+    // One tick of flying: the gap changes by the speed difference
+    public void fly() { distance += speed; }
+
+    // After a scare the pirate breaks away and you start behind him again
+    public void startBehind() { distance = -(random.nextInt(3) + 1); }
+
+    public String position() {
+        return distance < 0 ? "BEHIND" : distance > 0 ? "AHEAD" : "LEVEL";
+    }
+
+    public String pace() {
+        return speed > 0 ? "FASTER" : speed < 0 ? "SLOWER" : "SAME";
+    }
+}
+```
+
+#### Cannon.java
+
+```java
+import java.util.Random;
+
+// Firing only works from a steady position. Even then the pirate
+// gets the first shot three times out of ten.
+public class Cannon {
+    private static final int STEADY_ENOUGH = 2;
+    private static final double PIRATE_IS_FASTER = 0.7;
+
+    private final Random random;
+
+    public Cannon(Random random) {
+        this.random = random;
+    }
+
+    public ShotResult fire(PirateChase chase) {
+        if (Math.abs(chase.speed()) >= STEADY_ENOUGH)
+            return ShotResult.SCARED_HIM;
+
+        return random.nextDouble() > PIRATE_IS_FASTER ? ShotResult.HE_SHOT_FIRST : ShotResult.SHOT_HIM_DOWN;
+    }
+}
+```
+
+#### ShotResult.java
+
+```java
+public enum ShotResult {
+    SHOT_HIM_DOWN,
+    HE_SHOT_FIRST,
+    SCARED_HIM // You fired at the wrong speed and he got away
+}
+```
+
+#### PilotCommand.java
+
+```java
+public enum PilotCommand {
+    WAIT,
+    ACCELERATE,
+    DECELERATE,
+    FIRE
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The game only needs "what does the pilot do now?". Where the answer comes
+// from (keyboard, test, a very brave autopilot) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<PilotCommand> askForCommand(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    // The ZX81 read the keyboard without waiting. Here each Enter is one tick.
+    @Override
+    public Optional<PilotCommand> askForCommand(String question) {
+        System.out.print(question + " ");
+
+        if (!scanner.hasNextLine())
+            return Optional.empty();
+
+        return Optional.of(switch (scanner.nextLine().trim().toUpperCase()) {
+            case "A" -> PilotCommand.ACCELERATE;
+            case "D" -> PilotCommand.DECELERATE;
+            case "F" -> PilotCommand.FIRE;
+            default -> PilotCommand.WAIT;
+        });
     }
 }
 ```
@@ -236,9 +690,12 @@ public class PirateDogfight {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
+#include <string>
+#include <cctype>
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
@@ -248,8 +705,8 @@ using namespace std;
 int main() {
     srand(time(0));
 
-    int speed = rand() % 11 - 5;
-    int distance = rand() % 4 - 2;
+    int speed = rand() % 11 - 5;         // Your speed compared to the pirate
+    int distance = -(rand() % 3 + 1);    // Negative: you start behind him
 
     cout << "PIRATE DOGFIGHT" << endl;
 
@@ -264,20 +721,28 @@ int main() {
         else if (speed < 0) cout << "SLOWER" << endl;
         else cout << "SAME" << endl;
 
-        cout << "Press A to accelerate, D to decelerate, F to fire: ";
-        char input;
-        cin >> input;
+        // The ZX81 read the keyboard without waiting. Here each Enter is one tick.
+        cout << "A = accelerate, D = decelerate, F = fire, Enter = wait: ";
+        string line;
+        if (!getline(cin, line)) return 0; // No more input: give up quietly
+        char input = line.empty() ? ' ' : toupper(static_cast<unsigned char>(line[0]));
 
-        if (input == 'A' || input == 'a') {
-            speed++;
-        } else if (input == 'D' || input == 'd') {
-            speed--;
-        } else if ((input == 'F' || input == 'f') && distance == 0) {
-            cout << "YOU HIT HIM!" << endl;
-            return 0;
+        if (input == 'A') speed++;
+        if (input == 'D') speed--;
+
+        if (input == 'F' && distance == 0) {
+            if (abs(speed) < 2) {
+                cout << (rand() % 10 >= 7 ? "HE SHOT FIRST" : "YOU SHOT HIM DOWN") << endl;
+                return 0;
+            }
+
+            cout << "YOU ONLY MANAGED TO" << endl;
+            cout << "SCARE HIM." << endl;
+            distance = -(rand() % 3 + 1);
+            continue;
         }
 
-        distance -= speed;
+        distance += speed;
     }
 
     cout << "YOU LOST SIGHT OF HIM" << endl;
@@ -289,7 +754,7 @@ int main() {
 
 ## Explanation
 
-In "Pirate Dogfight," you need to manage your speed and distance relative to the Sky Pirate to line up your shot. If you are "level" with the pirate and fire, you win. If the distance grows too large, you lose.
+In "Pirate Dogfight," you need to manage your speed and distance relative to the Sky Pirate to line up your shot. When you are level with the pirate you can fire, but only a steady shot (speed difference below 2) has a chance: then you shoot him down seven times out of ten. Fire at the wrong speed and you only scare him away. If the distance grows beyond 20, you lose sight of him.
 
 ## Challenges
 
