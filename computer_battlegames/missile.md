@@ -56,18 +56,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Missile!, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames30.png)  
-![Missile!, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames31.png)
-![Missile!, sida 3 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames32.png)  
-![Missile!, sida 4 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames33.png)  
-![Missile!, sida 5 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames34.png)  
-![Missile!, sida 6 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames35.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```plaintext
@@ -237,55 +225,6 @@ public class MissileGame {
         System.out.println("Game Over. Final score: " + score);
         scanner.close();
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	missileBases := [3]int{0, 0, 0}
-	score := 0
-	gameRunning := true
-
-	rand.Seed(time.Now().UnixNano())
-	fmt.Println("Welcome to Missile! Use keys to launch missiles and shoot enemy planes.")
-
-	for gameRunning {
-		fmt.Println("Press 1, 2, or 3 to fire a missile from the corresponding base.")
-		var input string
-		fmt.Scanln(&input)
-
-		if input == "1" || input == "2" || input == "3" {
-			baseIndex := int(input[0] - '1')
-			fmt.Printf("Missile launched from base %d!\n", baseIndex+1)
-
-			planePosition := rand.Intn(3) + 1
-			fmt.Printf("Enemy plane approaching base %d!\n", planePosition)
-
-			if planePosition == baseIndex+1 {
-				score++
-				fmt.Println("Direct hit! Plane destroyed.")
-			} else {
-				fmt.Println("Missed!")
-			}
-		} else if input == "q" {
-			gameRunning = false
-		}
-	}
-
-	fmt.Printf("Game Over. Final score: %d\n", score)
 }
 ```
 
