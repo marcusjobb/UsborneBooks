@@ -64,13 +64,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Spy Eyes, sida 1 — Usborne Computer Spy Games](./img/Usborne-Computer_SpyGames03.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -351,121 +344,6 @@ public class SpyEyes {
             System.out.println(new String(row));
         }
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strconv"
-	"strings"
-	"time"
-)
-
-const size = 16
-
-var x, y [9]int
-var score int
-
-func placeNumbers() {
-	for i := 0; i < 9; i++ {
-		x[i] = 4 + rand.Intn(9)
-		y[i] = 4 + rand.Intn(9)
-	}
-}
-
-func draw() {
-	grid := make([][]byte, size)
-	for r := range grid {
-		grid[r] = make([]byte, size)
-		for c := range grid[r] {
-			grid[r][c] = ' '
-		}
-	}
-	for i := 0; i < 9; i++ {
-		grid[y[i]][x[i]] = byte('1' + i)
-	}
-	fmt.Println()
-	for _, row := range grid {
-		fmt.Println(string(row))
-	}
-}
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-
-	for {
-		placeNumbers()
-		draw()
-		fmt.Print("Press Enter...")
-		if _, err := reader.ReadString('\n'); err != nil {
-			return
-		}
-
-		m := rand.Intn(9)
-		dir := 1
-		if rand.Intn(2) == 0 {
-			dir = -1
-		}
-		x[m] += dir
-		if x[m] < 0 {
-			x[m] = 0
-		}
-		if x[m] > size-1 {
-			x[m] = size - 1
-		}
-
-		draw()
-		fmt.Print("Press Enter...")
-		if _, err := reader.ReadString('\n'); err != nil {
-			return
-		}
-
-		fmt.Print("Which number moved (1-9)? ")
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return
-		}
-		guess, convErr := strconv.Atoi(strings.TrimSpace(line))
-		if convErr != nil {
-			guess = -1
-		}
-
-		if guess == m+1 {
-			fmt.Println("WELL SPIED!")
-			score++
-			fmt.Printf("You now have %d points\n", score)
-			fmt.Print("Press Enter...")
-			if _, err := reader.ReadString('\n'); err != nil {
-				return
-			}
-		} else {
-			fmt.Println("WRONG - END OF GO")
-			fmt.Printf("Correct answer was %d\n", m+1)
-			fmt.Printf("You scored %d points\n", score)
-			fmt.Print("Another go? (Y/N): ")
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				return
-			}
-			if strings.ToUpper(strings.TrimSpace(line)) == "Y" {
-				score = 0
-				continue
-			}
-			return
-		}
-	}
 }
 ```
 
