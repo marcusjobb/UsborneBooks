@@ -16,27 +16,39 @@ Use key M to move right and N to move left. To complete one mission you must go 
 ## Pseudocode
 
 ```plaintext
-SET level = 1, score_moves = 0, score_ticks = 0
+START
+SET mission = 1, moves = 0, ticks = 0
 LOOP forever
-    SET position = 0, progress = 0 (not yet crossed)
-    SET light = off, with random on/off timers scaled by level
-    LOOP until caught or mission complete
-        DISPLAY strip with player position and light state
-        READ move (N = left, M = right)
-        UPDATE position, clamp to track ends
-        IF position reached right end THEN progress = 1
-        IF position reached left end AND progress = 1 THEN progress = complete
-        UPDATE light timers (toggle on/off on schedule)
-        IF moved THEN increase score_moves
-        INCREASE score_ticks
-        IF light is on AND no cover at position THEN
+    SET position = 0, reached_far_end = false
+    SET light = off, counters = 0, timer = 10
+    DRAW the cover for this mission and the spy at position 0
+
+    LOOP until the spy is back home:
+        READ one key without waiting (N, M or nothing)
+        IF N THEN move one step left
+        IF M THEN move one step right
+        STAY inside 0 to 19
+        IF position is 19 THEN reached_far_end = true
+        IF position is 0 AND reached_far_end THEN spy is home
+
+        IF the spy moved THEN moves = moves + 1
+        ticks = ticks + 1
+
+        UPDATE the searchlight timer:
+            IF light is on THEN count on-ticks
+            IF on-ticks = timer THEN light off, new timer from 12 - mission
+            IF light is off THEN count off-ticks
+            IF off-ticks = timer THEN light on, new timer from 8 - mission
+        DRAW the light, the cover and the spy
+
+        IF light is on AND the spy stands in a gap in the cover THEN
             PRINT "YOU HAVE BEEN SEEN"
-            PRINT score based on level and move ratio
-            ASK "ANOTHER GO?"
-            IF yes THEN reset everything and restart ELSE end
-        END IF
+            PRINT "YOU SCORED " (mission - 1 + moves / ticks) * 100
+            ASK "ANOTHER GO? (Y/N)"
+            IF yes THEN start over ELSE PRINT "BYE....." and end
     END LOOP
-    INCREASE level (max 7)
+
+    mission = mission + 1 (never more than 7)
 END LOOP
 ```
 
@@ -44,28 +56,30 @@ END LOOP
 
 ```mermaid
 flowchart TD
-    Start --> Init[Set level 1, scores to 0]
-    Init --> Round[Reset position and light timers for this level]
-    Round --> Show[Display strip and light state]
-    Show --> Read[Read move: N or M]
-    Read --> Update[Update position and progress]
-    Update --> Light[Update light on/off timers]
-    Light --> Caught{Light on and no cover here?}
+    Start --> Init[Mission 1, moves and ticks to 0]
+    Init --> Round[Spy at position 0, light off, timer 10]
+    Round --> Key[Read a key: N, M or nothing]
+    Key --> Move[Move the spy and note if it moved]
+    Move --> Count[Count the tick]
+    Count --> Timer[Update the searchlight timer]
+    Timer --> Draw[Draw light, cover and spy]
+    Draw --> Caught{Light on and spy in a gap?}
     Caught -->|Yes| Seen["Print: YOU HAVE BEEN SEEN"]
-    Seen --> Score[Show score]
+    Seen --> Score[Print the score]
     Score --> Again{Another go?}
     Again -->|Yes| Init
-    Again -->|No| End[End]
-    Caught -->|No| Done{Crossed and returned?}
-    Done -->|Yes| Levelup[Increase level, max 7]
-    Levelup --> Round
-    Done -->|No| Show
+    Again -->|No| End[Print BYE and end]
+    Caught -->|No| Home{Reached the far end and back to 0?}
+    Home -->|No| Key
+    Home -->|Yes| Next[Next mission, at most 7]
+    Next --> Round
 ```
 
 ## Code
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 GOSUB 450
@@ -117,95 +131,408 @@ flowchart TD
 470 RETURN
 480 DATA "== = = ==  == = = =="
 490 DATA "==  = ==  == =  == ="
-500 DATA "=  ==  = =  =    = ="
-510 DATA "=  =  =   =    ==   "
-520 DATA "=    =    = =  =    "
-530 DATA "=     =  =    =   =="
-540 DATA "=  =     =   =    = "
+500 DATA "=  ==  = =  =   =  ="
+510 DATA "=  =  =   =   ==   ="
+520 DATA "=   =   = =   =    ="
+530 DATA "=    =  =    =   = ="
+540 DATA "=   =     =    =   ="
 ```
 
 </details>
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
+using System.Collections.Generic;
 
 class Searchlight
 {
-    static string[] rows = {
+    // The obstacles for each mission, from the DATA lines in the book
+    static readonly string[] obstacles =
+    {
         "== = = ==  == = = ==",
         "==  = ==  == =  == =",
-        "=  ==  = =  =    = =",
-        "=  =  =   =    ==   ",
-        "=    =    = =  =    ",
-        "=     =  =    =   ==",
-        "=  =     =   =    = ",
+        "=  ==  = =  =   =  =",
+        "=  =  =   =   ==   =",
+        "=   =   = =   =    =",
+        "=    =  =    =   = =",
+        "=   =     =    =   =",
     };
-    static Random rnd = new Random();
+
+    static readonly Random rnd = new Random();
+    static readonly Queue<char> pending = new Queue<char>();
 
     static void Main()
     {
-        int level = 0;
-        long score = 0, ticks = 0;
+        while (true) // RUN
+        {
+            int a = 1, g = 0, s = 0;
+            bool seen = false;
+
+            while (!seen) // One mission
+            {
+                string row = obstacles[a - 1];
+                int f = 0, n = 0;
+                bool light = false;
+                int c = 0, tc = 10, c1 = 0;
+                Draw(row, n, light);
+
+                while (f < 2)
+                {
+                    char? key = NextKey();
+                    if (key is null) return; // No more input: give up quietly
+
+                    int nn = n;
+                    if (key == 'N') nn = n - 1;
+                    if (key == 'M') nn = n + 1;
+                    nn = Math.Clamp(nn, 0, 19);
+                    if (nn == 19 && f == 0) f = 1;
+                    if (nn == 0 && f == 1) f = 2;
+
+                    if (n != nn) s++;
+                    n = nn;
+                    g++;
+
+                    // The searchlight's own timer (lines 400-440)
+                    if (light) c++;
+                    if (light && c == tc)
+                    {
+                        light = false; c = 0;
+                        tc = (int)(rnd.NextDouble() * 8 + (12 - a));
+                    }
+                    if (!light) c1++;
+                    if (!light && c1 == tc)
+                    {
+                        light = true; c1 = 0;
+                        tc = (int)(rnd.NextDouble() * 10 + (8 - a));
+                    }
+
+                    Draw(row, n, light);
+
+                    if (row[n] == ' ' && light)
+                    {
+                        seen = true;
+                        break;
+                    }
+                }
+
+                if (!seen) a = Math.Min(a + 1, 7);
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("YOU HAVE BEEN SEEN");
+            Console.WriteLine();
+            Console.WriteLine($"YOU SCORED {(int)((a - 1 + (double)s / g) * 100)}");
+            Console.WriteLine();
+            Console.WriteLine("ANOTHER GO? (Y/N)");
+            string? again = Console.ReadLine();
+            if (again is null) return;
+            if (again.Trim().ToUpper() != "Y")
+            {
+                Console.WriteLine("BYE.....");
+                return;
+            }
+        }
+    }
+
+    // One character is one tick. An empty line is one tick of waiting.
+    static char? NextKey()
+    {
+        if (pending.Count == 0)
+        {
+            string? line = Console.ReadLine();
+            if (line is null) return null;
+            if (line.Length == 0) return ' ';
+            foreach (char ch in line.ToUpper()) pending.Enqueue(ch);
+        }
+        return pending.Dequeue();
+    }
+
+    static void Draw(string row, int n, bool light)
+    {
+        Console.Write("\x1b[2J\x1b[H");
+        Console.WriteLine("\n\n");
+        Console.WriteLine(light ? new string(' ', 10) + "*" : "");
+        Console.Write(new string('\n', 8));
+        Console.WriteLine(row);
+        Console.WriteLine(new string(' ', n) + "S");
+        Console.WriteLine("(N = LEFT, M = RIGHT, ENTER = WAIT)");
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `Spy` knows how to move and when it is home, `Searchlight` runs its own on/off timer, `Terrain` holds the cover for each mission and `Score` keeps the book's score. `SearchlightGame` only decides who does what, and the keyboard hides behind `IPlayerInput`. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same searchlight.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same searchlight: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new SearchlightGame(random, new ConsoleInput());
+game.Run();
+```
+
+#### SearchlightGame.cs
+
+```csharp
+// Runs mission after mission until the searchlight catches you.
+public class SearchlightGame(Random random, IPlayerInput input)
+{
+    public void Run()
+    {
+        while (true)
+        {
+            Score? score = PlayUntilSeen();
+            if (score is null) return; // No more input
+
+            Console.WriteLine();
+            Console.WriteLine("YOU HAVE BEEN SEEN");
+            Console.WriteLine();
+            Console.WriteLine($"YOU SCORED {score.Points}");
+            Console.WriteLine();
+            Console.WriteLine("ANOTHER GO? (Y/N)");
+
+            bool? again = input.AnswersYes();
+            if (again is null) return;
+            if (again == false)
+            {
+                Console.WriteLine("BYE.....");
+                return;
+            }
+        }
+    }
+
+    // Returns the score when you are seen, or null if the input ran out
+    private Score? PlayUntilSeen()
+    {
+        var score = new Score();
+        int mission = 1;
 
         while (true)
         {
-            int n = 0, progress = 0;
-            bool light = false;
-            int c = 0, c1 = 0, tc = 10;
+            var terrain = Terrain.ForMission(mission);
+            var spy = new Spy();
+            var light = new Searchlight(random);
+            Screen.Draw(terrain, spy, light);
 
-            while (true)
+            while (!spy.IsHome)
             {
-                Console.Write("[");
-                for (int i = 0; i < 20; i++)
-                    Console.Write(i == n ? "P" : ".");
-                Console.WriteLine(light ? "] LIGHT ON" : "] light off");
+                char? key = input.NextKey();
+                if (key is null) return null;
 
-                Console.Write("Move (N=left, M=right): ");
-                string key = Console.ReadLine()?.Trim().ToUpper();
-                if (key == null) return;
+                bool moved = spy.Obey(key.Value);
+                score.Tick(moved);
+                light.Tick(mission);
+                Screen.Draw(terrain, spy, light);
 
-                int nn = n;
-                if (key == "N") nn = n - 1;
-                if (key == "M") nn = n + 1;
-                nn = Math.Clamp(nn, 0, 19);
-
-                if (nn == 19 && progress == 0) progress = 1;
-                if (nn == 0 && progress == 1) progress = 2;
-
-                if (light) c++;
-                if (c == tc) { light = false; c = 0; tc = rnd.Next(8) + (12 - (level + 1)); }
-                if (!light) c1++;
-                if (c1 == tc) { light = true; c1 = 0; tc = rnd.Next(10) + (8 - (level + 1)); }
-
-                if (n != nn) score++;
-                n = nn;
-                ticks++;
-
-                if (rows[level][n] == ' ' && light)
+                if (light.IsOn && terrain.IsOpen(spy.Position))
                 {
-                    Console.WriteLine("\nYOU HAVE BEEN SEEN");
-                    Console.WriteLine($"YOU SCORED {(int)((level + (double)score / ticks) * 100)}");
-                    Console.Write("Another go? (Y/N): ");
-                    string again = Console.ReadLine()?.Trim().ToUpper();
-                    if (again == "Y")
-                    {
-                        level = 0; score = 0; ticks = 0;
-                        goto restart;
-                    }
-                    Console.WriteLine("BYE.....");
-                    return;
+                    score.Mission = mission;
+                    return score;
                 }
-
-                if (progress == 2) break;
             }
 
-            level++;
-            if (level > 6) level = 6;
-            restart: ;
+            mission = Math.Min(mission + 1, Terrain.Missions);
         }
+    }
+}
+```
+
+#### Terrain.cs
+
+```csharp
+// One row of rocks, bushes and other cover (=) for each mission.
+public class Terrain
+{
+    public const int Width = 20;
+    public const int Missions = 7;
+
+    private static readonly string[] rows =
+    {
+        "== = = ==  == = = ==",
+        "==  = ==  == =  == =",
+        "=  ==  = =  =   =  =",
+        "=  =  =   =   ==   =",
+        "=   =   = =   =    =",
+        "=    =  =    =   = =",
+        "=   =     =    =   =",
+    };
+
+    private Terrain(string row)
+    {
+        Row = row;
+    }
+
+    public string Row { get; }
+
+    public static Terrain ForMission(int mission) => new(rows[mission - 1]);
+
+    public bool IsOpen(int position) => Row[position] == ' ';
+}
+```
+
+#### Spy.cs
+
+```csharp
+// You. Out to the far end of the strip, then back home again.
+public class Spy
+{
+    private bool reachedFarEnd;
+
+    public int Position { get; private set; }
+
+    public bool IsHome { get; private set; }
+
+    // N moves left, M moves right, anything else waits. Returns true if you moved.
+    public bool Obey(char key)
+    {
+        int next = Position;
+        if (key == 'N') next--;
+        if (key == 'M') next++;
+        next = Math.Clamp(next, 0, Terrain.Width - 1);
+
+        if (next == Terrain.Width - 1) reachedFarEnd = true;
+        if (next == 0 && reachedFarEnd) IsHome = true;
+
+        bool moved = next != Position;
+        Position = next;
+        return moved;
+    }
+}
+```
+
+#### Searchlight.cs
+
+```csharp
+// The searchlight runs on its own timer: it stays off for a while,
+// then on for a while, and the times get meaner each mission.
+public class Searchlight(Random random)
+{
+    private int onTicks;
+    private int offTicks;
+    private int switchAt = 10;
+
+    public bool IsOn { get; private set; }
+
+    public void Tick(int mission)
+    {
+        if (IsOn)
+        {
+            onTicks++;
+            if (onTicks == switchAt)
+            {
+                IsOn = false;
+                onTicks = 0;
+                switchAt = (int)(random.NextDouble() * 8 + (12 - mission));
+            }
+        }
+
+        if (!IsOn)
+        {
+            offTicks++;
+            if (offTicks == switchAt)
+            {
+                IsOn = true;
+                offTicks = 0;
+                switchAt = (int)(random.NextDouble() * 10 + (8 - mission));
+            }
+        }
+    }
+}
+```
+
+#### Score.cs
+
+```csharp
+// The book's score: missions done, plus how much of the time you kept moving.
+public class Score
+{
+    private int moves;
+    private int ticks;
+
+    public int Mission { get; set; } = 1;
+
+    public void Tick(bool moved)
+    {
+        ticks++;
+        if (moved) moves++;
+    }
+
+    public int Points => (int)((Mission - 1 + (double)moves / ticks) * 100);
+}
+```
+
+#### Screen.cs
+
+```csharp
+public static class Screen
+{
+    // Light at row 3, cover at row 12 and you at row 13, like the book
+    public static void Draw(Terrain terrain, Spy spy, Searchlight light)
+    {
+        Console.Write("\x1b[2J\x1b[H");
+        Console.WriteLine("\n\n");
+        Console.WriteLine(light.IsOn ? new string(' ', 10) + "*" : "");
+        Console.Write(new string('\n', 8));
+        Console.WriteLine(terrain.Row);
+        Console.WriteLine(new string(' ', spy.Position) + "S");
+        Console.WriteLine("(N = LEFT, M = RIGHT, ENTER = WAIT)");
+    }
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// What the game needs from the player. Where it comes from
+// (keyboard, test, a very patient spy) is somebody else's problem.
+public interface IPlayerInput
+{
+    // One key per tick, or null when there is no more input
+    char? NextKey();
+
+    // Null when there is no more input
+    bool? AnswersYes();
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    private readonly Queue<char> pending = new();
+
+    // One character is one tick. An empty line is one tick of waiting.
+    public char? NextKey()
+    {
+        if (pending.Count == 0)
+        {
+            string? line = Console.ReadLine();
+            if (line is null) return null;
+            if (line.Length == 0) return ' ';
+            foreach (char ch in line.ToUpper()) pending.Enqueue(ch);
+        }
+        return pending.Dequeue();
+    }
+
+    public bool? AnswersYes()
+    {
+        string? line = Console.ReadLine();
+        if (line is null) return null;
+        return line.Trim().ToUpper() == "Y";
     }
 }
 ```
@@ -214,84 +541,116 @@ class Searchlight
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
 
-ROWS = [
+# The obstacles for each mission, from the DATA lines in the book
+OBSTACLES = [
     "== = = ==  == = = ==",
     "==  = ==  == =  == =",
-    "=  ==  = =  =    = =",
-    "=  =  =   =    ==   ",
-    "=    =    = =  =    ",
-    "=     =  =    =   ==",
-    "=  =     =   =    = ",
+    "=  ==  = =  =   =  =",
+    "=  =  =   =   ==   =",
+    "=   =   = =   =    =",
+    "=    =  =    =   = =",
+    "=   =     =    =   =",
 ]
 
-def searchlight():
-    level = 0
-    score = 0
-    ticks = 0
 
+def draw(row, n, light):
+    print("\x1b[2J\x1b[H", end="")
+    print("\n\n")
+    print(" " * 10 + "*" if light else "")
+    print("\n" * 8, end="")
+    print(row)
+    print(" " * n + "S")
+    print("(N = LEFT, M = RIGHT, ENTER = WAIT)")
+
+
+def keys():
+    """One character is one tick. An empty line is one tick of waiting."""
     while True:
-        n = 0
-        progress = 0
-        light = False
-        c = 0
-        c1 = 0
-        tc = 10
+        try:
+            line = input()
+        except EOFError:
+            return
+        if line == "":
+            yield ""
+        for ch in line:
+            yield ch.upper()
 
-        while True:
-            strip = "".join("P" if i == n else "." for i in range(20))
-            print(f"[{strip}] {'LIGHT ON' if light else 'light off'}")
 
-            key = input("Move (N=left, M=right): ").strip().upper()
+def searchlight():
+    key_stream = keys()
 
-            nn = n
-            if key == "N":
-                nn = n - 1
-            elif key == "M":
-                nn = n + 1
-            nn = max(0, min(19, nn))
+    while True:  # RUN
+        a, g, s = 1, 0, 0
 
-            if nn == 19 and progress == 0:
-                progress = 1
-            if nn == 0 and progress == 1:
-                progress = 2
+        while True:  # One mission
+            row = OBSTACLES[a - 1]
+            f, n = 0, 0
+            light, c, tc, c1 = False, 0, 10, 0
+            draw(row, n, light)
+            seen = False
 
-            if light:
-                c += 1
-            if c == tc:
-                light = False
-                c = 0
-                tc = random.randint(0, 7) + (12 - (level + 1))
-            if not light:
-                c1 += 1
-            if c1 == tc:
-                light = True
-                c1 = 0
-                tc = random.randint(0, 9) + (8 - (level + 1))
+            while f < 2:
+                key = next(key_stream, None)
+                if key is None:
+                    return  # No more input: give up quietly
 
-            if n != nn:
-                score += 1
-            n = nn
-            ticks += 1
+                nn = n
+                if key == "N":
+                    nn = n - 1
+                if key == "M":
+                    nn = n + 1
+                nn = max(0, min(19, nn))
+                if nn == 19 and f == 0:
+                    f = 1
+                if nn == 0 and f == 1:
+                    f = 2
 
-            if ROWS[level][n] == " " and light:
-                print("\nYOU HAVE BEEN SEEN")
-                print(f"YOU SCORED {int((level + score / ticks) * 100)}")
-                again = input("Another go? (Y/N): ").strip().upper()
-                if again == "Y":
-                    level, score, ticks = 0, 0, 0
+                if n != nn:
+                    s += 1
+                n = nn
+                g += 1
+
+                # The searchlight's own timer (lines 400-440)
+                if light:
+                    c += 1
+                if light and c == tc:
+                    light, c = False, 0
+                    tc = int(random.random() * 8 + (12 - a))
+                if not light:
+                    c1 += 1
+                if not light and c1 == tc:
+                    light, c1 = True, 0
+                    tc = int(random.random() * 10 + (8 - a))
+
+                draw(row, n, light)
+
+                if row[n] == " " and light:
+                    seen = True
                     break
-                print("BYE.....")
-                return
 
-            if progress == 2:
-                level = min(level + 1, 6)
+            if seen:
                 break
-        else:
-            continue
+            a = min(a + 1, 7)
+
+        print()
+        print("YOU HAVE BEEN SEEN")
+        print()
+        print(f"YOU SCORED {int((a - 1 + s / g) * 100)}")
+        print()
+        print("ANOTHER GO? (Y/N)")
+        try:
+            again = input()
+        except EOFError:
+            return
+        if again.strip().upper() != "Y":
+            print("BYE.....")
+            return
+
 
 if __name__ == "__main__":
     searchlight()
@@ -301,79 +660,412 @@ if __name__ == "__main__":
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Random;
 import java.util.Scanner;
 
 public class Searchlight {
-    static String[] rows = {
+    // The obstacles for each mission, from the DATA lines in the book
+    static final String[] OBSTACLES = {
         "== = = ==  == = = ==",
         "==  = ==  == =  == =",
-        "=  ==  = =  =    = =",
-        "=  =  =   =    ==   ",
-        "=    =    = =  =    ",
-        "=     =  =    =   ==",
-        "=  =     =   =    = ",
+        "=  ==  = =  =   =  =",
+        "=  =  =   =   ==   =",
+        "=   =   = =   =    =",
+        "=    =  =    =   = =",
+        "=   =     =    =   =",
     };
-    static Random rnd = new Random();
-    static Scanner scanner = new Scanner(System.in);
+
+    static final Random rnd = new Random();
+    static final Scanner scanner = new Scanner(System.in);
+    static final Deque<Character> pending = new ArrayDeque<>();
 
     public static void main(String[] args) {
-        int level = 0;
-        long score = 0, ticks = 0;
+        while (true) { // RUN
+            int a = 1, g = 0, s = 0;
+            boolean seen = false;
 
-        outer:
-        while (true) {
-            int n = 0, progress = 0;
-            boolean light = false;
-            int c = 0, c1 = 0, tc = 10;
+            while (!seen) { // One mission
+                String row = OBSTACLES[a - 1];
+                int f = 0, n = 0;
+                boolean light = false;
+                int c = 0, tc = 10, c1 = 0;
+                draw(row, n, light);
 
-            while (true) {
-                StringBuilder strip = new StringBuilder();
-                for (int i = 0; i < 20; i++) strip.append(i == n ? 'P' : '.');
-                System.out.println("[" + strip + "] " + (light ? "LIGHT ON" : "light off"));
+                while (f < 2) {
+                    Character key = nextKey();
+                    if (key == null) return; // No more input: give up quietly
 
-                System.out.print("Move (N=left, M=right): ");
-                if (!scanner.hasNextLine()) return;
-                String key = scanner.nextLine().trim().toUpperCase();
+                    int nn = n;
+                    if (key == 'N') nn = n - 1;
+                    if (key == 'M') nn = n + 1;
+                    nn = Math.max(0, Math.min(19, nn));
+                    if (nn == 19 && f == 0) f = 1;
+                    if (nn == 0 && f == 1) f = 2;
 
-                int nn = n;
-                if (key.equals("N")) nn = n - 1;
-                if (key.equals("M")) nn = n + 1;
-                nn = Math.max(0, Math.min(19, nn));
+                    if (n != nn) s++;
+                    n = nn;
+                    g++;
 
-                if (nn == 19 && progress == 0) progress = 1;
-                if (nn == 0 && progress == 1) progress = 2;
-
-                if (light) c++;
-                if (c == tc) { light = false; c = 0; tc = rnd.nextInt(8) + (12 - (level + 1)); }
-                if (!light) c1++;
-                if (c1 == tc) { light = true; c1 = 0; tc = rnd.nextInt(10) + (8 - (level + 1)); }
-
-                if (n != nn) score++;
-                n = nn;
-                ticks++;
-
-                if (rows[level].charAt(n) == ' ' && light) {
-                    System.out.println("\nYOU HAVE BEEN SEEN");
-                    System.out.println("YOU SCORED " + (int) ((level + (double) score / ticks) * 100));
-                    System.out.print("Another go? (Y/N): ");
-                    if (!scanner.hasNextLine()) return;
-                    String again = scanner.nextLine().trim().toUpperCase();
-                    if (again.equals("Y")) {
-                        level = 0; score = 0; ticks = 0;
-                        continue outer;
+                    // The searchlight's own timer (lines 400-440)
+                    if (light) c++;
+                    if (light && c == tc) {
+                        light = false;
+                        c = 0;
+                        tc = (int) (rnd.nextDouble() * 8 + (12 - a));
                     }
-                    System.out.println("BYE.....");
-                    return;
+                    if (!light) c1++;
+                    if (!light && c1 == tc) {
+                        light = true;
+                        c1 = 0;
+                        tc = (int) (rnd.nextDouble() * 10 + (8 - a));
+                    }
+
+                    draw(row, n, light);
+
+                    if (row.charAt(n) == ' ' && light) {
+                        seen = true;
+                        break;
+                    }
                 }
 
-                if (progress == 2) break;
+                if (!seen) a = Math.min(a + 1, 7);
             }
 
-            level = Math.min(level + 1, 6);
+            System.out.println();
+            System.out.println("YOU HAVE BEEN SEEN");
+            System.out.println();
+            System.out.println("YOU SCORED " + (int) ((a - 1 + (double) s / g) * 100));
+            System.out.println();
+            System.out.println("ANOTHER GO? (Y/N)");
+            if (!scanner.hasNextLine()) return;
+            if (!scanner.nextLine().trim().equalsIgnoreCase("Y")) {
+                System.out.println("BYE.....");
+                return;
+            }
         }
+    }
+
+    // One character is one tick. An empty line is one tick of waiting.
+    static Character nextKey() {
+        if (pending.isEmpty()) {
+            if (!scanner.hasNextLine()) return null;
+            String line = scanner.nextLine();
+            if (line.isEmpty()) return ' ';
+            for (char ch : line.toUpperCase().toCharArray()) pending.add(ch);
+        }
+        return pending.poll();
+    }
+
+    static void draw(String row, int n, boolean light) {
+        System.out.print("\u001b[2J\u001b[H");
+        System.out.println("\n\n");
+        System.out.println(light ? " ".repeat(10) + "*" : "");
+        System.out.print("\n".repeat(8));
+        System.out.println(row);
+        System.out.println(" ".repeat(n) + "S");
+        System.out.println("(N = LEFT, M = RIGHT, ENTER = WAIT)");
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same searchlight.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same searchlight: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        SearchlightGame game = new SearchlightGame(random, new ConsoleInput());
+        game.run();
+    }
+}
+```
+
+#### SearchlightGame.java
+
+```java
+import java.util.Random;
+
+// Runs mission after mission until the searchlight catches you.
+public class SearchlightGame {
+    private final Random random;
+    private final PlayerInput input;
+
+    public SearchlightGame(Random random, PlayerInput input) {
+        this.random = random;
+        this.input = input;
+    }
+
+    public void run() {
+        while (true) {
+            Score score = playUntilSeen();
+            if (score == null) return; // No more input
+
+            System.out.println();
+            System.out.println("YOU HAVE BEEN SEEN");
+            System.out.println();
+            System.out.println("YOU SCORED " + score.points());
+            System.out.println();
+            System.out.println("ANOTHER GO? (Y/N)");
+
+            Boolean again = input.answersYes();
+            if (again == null) return;
+            if (!again) {
+                System.out.println("BYE.....");
+                return;
+            }
+        }
+    }
+
+    // Returns the score when you are seen, or null if the input ran out
+    private Score playUntilSeen() {
+        Score score = new Score();
+        int mission = 1;
+
+        while (true) {
+            Terrain terrain = Terrain.forMission(mission);
+            Spy spy = new Spy();
+            Searchlight light = new Searchlight(random);
+            Screen.draw(terrain, spy, light);
+
+            while (!spy.isHome()) {
+                Character key = input.nextKey();
+                if (key == null) return null;
+
+                boolean moved = spy.obey(key);
+                score.tick(moved);
+                light.tick(mission);
+                Screen.draw(terrain, spy, light);
+
+                if (light.isOn() && terrain.isOpen(spy.position())) {
+                    score.setMission(mission);
+                    return score;
+                }
+            }
+
+            mission = Math.min(mission + 1, Terrain.MISSIONS);
+        }
+    }
+}
+```
+
+#### Terrain.java
+
+```java
+// One row of rocks, bushes and other cover (=) for each mission.
+public class Terrain {
+    public static final int WIDTH = 20;
+    public static final int MISSIONS = 7;
+
+    private static final String[] ROWS = {
+        "== = = ==  == = = ==",
+        "==  = ==  == =  == =",
+        "=  ==  = =  =   =  =",
+        "=  =  =   =   ==   =",
+        "=   =   = =   =    =",
+        "=    =  =    =   = =",
+        "=   =     =    =   =",
+    };
+
+    private final String row;
+
+    private Terrain(String row) {
+        this.row = row;
+    }
+
+    public static Terrain forMission(int mission) {
+        return new Terrain(ROWS[mission - 1]);
+    }
+
+    public String row() {
+        return row;
+    }
+
+    public boolean isOpen(int position) {
+        return row.charAt(position) == ' ';
+    }
+}
+```
+
+#### Spy.java
+
+```java
+// You. Out to the far end of the strip, then back home again.
+public class Spy {
+    private int position = 0;
+    private boolean reachedFarEnd = false;
+    private boolean home = false;
+
+    public int position() {
+        return position;
+    }
+
+    public boolean isHome() {
+        return home;
+    }
+
+    // N moves left, M moves right, anything else waits. Returns true if you moved.
+    public boolean obey(char key) {
+        int next = position;
+        if (key == 'N') next--;
+        if (key == 'M') next++;
+        next = Math.max(0, Math.min(Terrain.WIDTH - 1, next));
+
+        if (next == Terrain.WIDTH - 1) reachedFarEnd = true;
+        if (next == 0 && reachedFarEnd) home = true;
+
+        boolean moved = next != position;
+        position = next;
+        return moved;
+    }
+}
+```
+
+#### Searchlight.java
+
+```java
+import java.util.Random;
+
+// The searchlight runs on its own timer: it stays off for a while,
+// then on for a while, and the times get meaner each mission.
+public class Searchlight {
+    private final Random random;
+    private boolean on = false;
+    private int onTicks = 0;
+    private int offTicks = 0;
+    private int switchAt = 10;
+
+    public Searchlight(Random random) {
+        this.random = random;
+    }
+
+    public boolean isOn() {
+        return on;
+    }
+
+    public void tick(int mission) {
+        if (on) {
+            onTicks++;
+            if (onTicks == switchAt) {
+                on = false;
+                onTicks = 0;
+                switchAt = (int) (random.nextDouble() * 8 + (12 - mission));
+            }
+        }
+
+        if (!on) {
+            offTicks++;
+            if (offTicks == switchAt) {
+                on = true;
+                offTicks = 0;
+                switchAt = (int) (random.nextDouble() * 10 + (8 - mission));
+            }
+        }
+    }
+}
+```
+
+#### Score.java
+
+```java
+// The book's score: missions done, plus how much of the time you kept moving.
+public class Score {
+    private int moves = 0;
+    private int ticks = 0;
+    private int mission = 1;
+
+    public void setMission(int mission) {
+        this.mission = mission;
+    }
+
+    public void tick(boolean moved) {
+        ticks++;
+        if (moved) moves++;
+    }
+
+    public int points() {
+        return (int) ((mission - 1 + (double) moves / ticks) * 100);
+    }
+}
+```
+
+#### Screen.java
+
+```java
+public final class Screen {
+    private Screen() {
+    }
+
+    // Light at row 3, cover at row 12 and you at row 13, like the book
+    public static void draw(Terrain terrain, Spy spy, Searchlight light) {
+        System.out.print("\u001b[2J\u001b[H");
+        System.out.println("\n\n");
+        System.out.println(light.isOn() ? " ".repeat(10) + "*" : "");
+        System.out.print("\n".repeat(8));
+        System.out.println(terrain.row());
+        System.out.println(" ".repeat(spy.position()) + "S");
+        System.out.println("(N = LEFT, M = RIGHT, ENTER = WAIT)");
+    }
+}
+```
+
+#### PlayerInput.java
+
+```java
+// What the game needs from the player. Where it comes from
+// (keyboard, test, a very patient spy) is somebody else's problem.
+public interface PlayerInput {
+    // One key per tick, or null when there is no more input
+    Character nextKey();
+
+    // Null when there is no more input
+    Boolean answersYes();
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+    private final Deque<Character> pending = new ArrayDeque<>();
+
+    // One character is one tick. An empty line is one tick of waiting.
+    @Override
+    public Character nextKey() {
+        if (pending.isEmpty()) {
+            if (!scanner.hasNextLine()) return null;
+            String line = scanner.nextLine();
+            if (line.isEmpty()) return ' ';
+            for (char ch : line.toUpperCase().toCharArray()) pending.add(ch);
+        }
+        return pending.poll();
+    }
+
+    @Override
+    public Boolean answersYes() {
+        if (!scanner.hasNextLine()) return null;
+        return scanner.nextLine().trim().equalsIgnoreCase("Y");
     }
 }
 ```
@@ -382,83 +1074,118 @@ public class Searchlight {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
-#include <cstdlib>
-#include <ctime>
+#include <deque>
+#include <random>
+#include <optional>
 #include <algorithm>
+#include <cctype>
 
-std::string rows[7] = {
+// The obstacles for each mission, from the DATA lines in the book
+const std::string obstacles[7] = {
     "== = = ==  == = = ==",
     "==  = ==  == =  == =",
-    "=  ==  = =  =    = =",
-    "=  =  =   =    ==   ",
-    "=    =    = =  =    ",
-    "=     =  =    =   ==",
-    "=  =     =   =    = ",
+    "=  ==  = =  =   =  =",
+    "=  =  =   =   ==   =",
+    "=   =   = =   =    =",
+    "=    =  =    =   = =",
+    "=   =     =    =   =",
 };
 
+std::mt19937 rng(std::random_device{}());
+std::deque<char> pending;
+
+double rnd() {
+    return std::uniform_real_distribution<double>(0.0, 1.0)(rng);
+}
+
+// One character is one tick. An empty line is one tick of waiting.
+std::optional<char> nextKey() {
+    if (pending.empty()) {
+        std::string line;
+        if (!std::getline(std::cin, line)) return std::nullopt;
+        if (line.empty()) return ' ';
+        for (char ch : line) pending.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    }
+    char key = pending.front();
+    pending.pop_front();
+    return key;
+}
+
+void draw(const std::string& row, int n, bool light) {
+    std::cout << "\x1b[2J\x1b[H";
+    std::cout << "\n\n\n";
+    std::cout << (light ? std::string(10, ' ') + "*" : "") << "\n";
+    std::cout << std::string(8, '\n');
+    std::cout << row << "\n";
+    std::cout << std::string(n, ' ') << "S\n";
+    std::cout << "(N = LEFT, M = RIGHT, ENTER = WAIT)" << std::endl;
+}
+
 int main() {
-    srand(time(0));
-    int level = 0;
-    long score = 0, ticks = 0;
+    while (true) { // RUN
+        int a = 1, g = 0, s = 0;
+        bool seen = false;
 
-    while (true) {
-        int n = 0, progress = 0;
-        bool light = false;
-        int c = 0, c1 = 0, tc = 10;
-        bool caught = false;
+        while (!seen) { // One mission
+            const std::string& row = obstacles[a - 1];
+            int f = 0, n = 0;
+            bool light = false;
+            int c = 0, tc = 10, c1 = 0;
+            draw(row, n, light);
 
-        while (true) {
-            std::string strip(20, '.');
-            strip[n] = 'P';
-            std::cout << "[" << strip << "] " << (light ? "LIGHT ON" : "light off") << std::endl;
+            while (f < 2) {
+                std::optional<char> key = nextKey();
+                if (!key) return 0; // No more input: give up quietly
 
-            std::cout << "Move (N=left, M=right): ";
-            std::string key;
-            if (!std::getline(std::cin, key)) return 0;
-            std::transform(key.begin(), key.end(), key.begin(), ::toupper);
+                int nn = n;
+                if (*key == 'N') nn = n - 1;
+                if (*key == 'M') nn = n + 1;
+                nn = std::clamp(nn, 0, 19);
+                if (nn == 19 && f == 0) f = 1;
+                if (nn == 0 && f == 1) f = 2;
 
-            int nn = n;
-            if (key == "N") nn = n - 1;
-            if (key == "M") nn = n + 1;
-            nn = std::max(0, std::min(19, nn));
+                if (n != nn) s++;
+                n = nn;
+                g++;
 
-            if (nn == 19 && progress == 0) progress = 1;
-            if (nn == 0 && progress == 1) progress = 2;
+                // The searchlight's own timer (lines 400-440)
+                if (light) c++;
+                if (light && c == tc) {
+                    light = false;
+                    c = 0;
+                    tc = static_cast<int>(rnd() * 8 + (12 - a));
+                }
+                if (!light) c1++;
+                if (!light && c1 == tc) {
+                    light = true;
+                    c1 = 0;
+                    tc = static_cast<int>(rnd() * 10 + (8 - a));
+                }
 
-            if (light) c++;
-            if (c == tc) { light = false; c = 0; tc = rand() % 8 + (12 - (level + 1)); }
-            if (!light) c1++;
-            if (c1 == tc) { light = true; c1 = 0; tc = rand() % 10 + (8 - (level + 1)); }
+                draw(row, n, light);
 
-            if (n != nn) score++;
-            n = nn;
-            ticks++;
-
-            if (rows[level][n] == ' ' && light) {
-                std::cout << "\nYOU HAVE BEEN SEEN" << std::endl;
-                std::cout << "YOU SCORED " << (int)((level + (double)score / ticks) * 100) << std::endl;
-                std::cout << "Another go? (Y/N): ";
-                if (!std::getline(std::cin, key)) return 0;
-                std::transform(key.begin(), key.end(), key.begin(), ::toupper);
-                if (key == "Y") {
-                    level = 0; score = 0; ticks = 0;
-                    caught = true;
+                if (row[n] == ' ' && light) {
+                    seen = true;
                     break;
                 }
-                std::cout << "BYE....." << std::endl;
-                return 0;
             }
 
-            if (progress == 2) break;
+            if (!seen) a = std::min(a + 1, 7);
         }
 
-        if (!caught) {
-            level++;
-            if (level > 6) level = 6;
+        std::cout << "\nYOU HAVE BEEN SEEN\n\n";
+        std::cout << "YOU SCORED " << static_cast<int>((a - 1 + static_cast<double>(s) / g) * 100) << "\n\n";
+        std::cout << "ANOTHER GO? (Y/N)" << std::endl;
+        std::string again;
+        if (!std::getline(std::cin, again)) return 0;
+        if (again != "Y" && again != "y") {
+            std::cout << "BYE....." << std::endl;
+            return 0;
         }
     }
 }
@@ -468,7 +1195,11 @@ int main() {
 
 ## Explanation
 
-You creep along a 20-step strip of enemy territory, ducking between the gaps in your cover as an enemy searchlight cycles on and off on its own unpredictable schedule. Reach the far end and make it back to start to clear a mission — but if the light catches you standing in the open, it's over. Each mission you clear raises the difficulty and shortens your margin for error.
+You creep along a 20-step strip of enemy territory, ducking between the gaps in your cover while an enemy searchlight switches on and off on its own timer. Reach the far end and make it back to the start to clear a mission. If the light is on while you stand in a gap, it is over. Each cleared mission gives the searchlight shorter pauses and longer sweeps, and a new row of cover.
+
+The game ticks whether you press a key or not, and standing still counts as a tick where you did not move. That matters for the score, which is `(mission - 1 + moves / ticks) * 100`: the more of the time you keep moving, the higher it gets. The book waits for a key with `INKEY$`, so the modern versions read one character per tick from a line you type, and an empty line (just Enter) is a tick of waiting. Type `MMM` to take three steps right.
+
+The cover rows are the `DATA` lines at the end of the listing, each exactly 20 characters. A space is a gap where the light can see you.
 
 ## Challenges
 
