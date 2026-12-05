@@ -59,14 +59,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![The Vital Message, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames06.png)  
-![The Vital Message, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames07.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -261,60 +253,6 @@ public class VitalMessage {
         }
         return sb.toString();
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"strings"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	fmt.Println("VITAL MESSAGE")
-	var difficulty int
-	for difficulty < 4 || difficulty > 10 {
-		fmt.Print("HOW DIFFICULT? (4-10): ")
-		fmt.Scan(&difficulty)
-	}
-
-	message := generateMessage(difficulty)
-	fmt.Println("\nSEND THIS MESSAGE:\n")
-	fmt.Println(message)
-
-	time.Sleep(time.Duration(difficulty) * time.Second)
-	fmt.Print("\033[H\033[2J") // Clear screen
-
-	fmt.Print("Enter the message: ")
-	var userInput string
-	fmt.Scan(&userInput)
-
-	if strings.TrimSpace(userInput) == message {
-		fmt.Println("MESSAGE CORRECT")
-		fmt.Println("THE WAR IS OVER")
-	} else {
-		fmt.Println("YOU GOT IT WRONG")
-		fmt.Printf("YOU SHOULD HAVE SENT: %s\n", message)
-	}
-}
-
-func generateMessage(length int) string {
-	letters := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	var message strings.Builder
-	for i := 0; i < length; i++ {
-		message.WriteByte(letters[rand.Intn(26)])
-	}
-	return message.String()
 }
 ```
 
