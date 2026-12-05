@@ -57,14 +57,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Robospy, sida 1 — Usborne Computer Spy Games](./img/Usborne-Computer_SpyGames06.png)  
-![Robospy, sida 2 — Usborne Computer Spy Games](./img/Usborne-Computer_SpyGames07.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -287,94 +279,6 @@ public class Robospy {
             }
         }
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strings"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-	high := 0
-
-	for {
-		score, length, roundsAtLength := 0, 1, 0
-		mistake := false
-
-		for !mistake {
-			if roundsAtLength == 5 {
-				length++
-				roundsAtLength = 0
-			}
-
-			var sequence strings.Builder
-			fmt.Println("Watch the agent:")
-			for t := 0; t < length; t++ {
-				left := rand.Float64() >= 0.5
-				if left {
-					fmt.Println("LEFT")
-					sequence.WriteByte('L')
-				} else {
-					fmt.Println("RIGHT")
-					sequence.WriteByte('R')
-				}
-			}
-			roundsAtLength++
-			seq := sequence.String()
-
-			fmt.Println("\nWhat were the directions?")
-			error := false
-			t := 0
-			for t < length {
-				fmt.Print("? ")
-				line, err := reader.ReadString('\n')
-				if err != nil {
-					return
-				}
-				input := strings.ToUpper(strings.TrimSpace(line))
-				if input == "" {
-					continue
-				}
-				c := input[0]
-				if c != 'L' && c != 'R' {
-					continue
-				}
-				if c != seq[t] {
-					error = true
-				}
-				t++
-			}
-
-			if !error {
-				score += length
-			}
-			if score >= high {
-				high = score
-			}
-
-			if error {
-				fmt.Println("YOU LOST HIM! SOME SPY!")
-				mistake = true
-			}
-			fmt.Printf("SCORE = %d\n", score)
-			fmt.Printf("HIGH SCORE = %d\n", high)
-		}
-	}
 }
 ```
 
