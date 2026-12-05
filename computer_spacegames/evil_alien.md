@@ -48,14 +48,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Evil Alien, sida 9 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0009.jpg)  
-![Evil Alien, sida 10 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0010.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -252,70 +244,6 @@ public class EvilAlien {
 
         System.out.println("YOUR TIME HAS RUN OUT!!!");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/rand"
-    "time"
-)
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    gridSize := 10
-    attempts := 4
-    alienX := rand.Intn(gridSize)
-    alienY := rand.Intn(gridSize)
-    alienD := rand.Intn(gridSize)
-
-    fmt.Println("EVIL ALIEN")
-
-    for i := 0; i < attempts; i++ {
-        var playerX, playerY, playerD int
-        fmt.Print("X POSITION (0 TO 9)? ")
-        fmt.Scan(&playerX)
-        fmt.Print("Y POSITION (0 TO 9)? ")
-        fmt.Scan(&playerY)
-        fmt.Print("DISTANCE (0 TO 9)? ")
-        fmt.Scan(&playerD)
-
-        if playerX == alienX && playerY == alienY && playerD == alienD {
-            fmt.Println("*BOOM* YOU GOT HIM!")
-            return
-        }
-
-        fmt.Print("SHOT WAS ")
-        if playerY > alienY {
-            fmt.Print("NORTH ")
-        }
-        if playerY < alienY {
-            fmt.Print("SOUTH ")
-        }
-        if playerX > alienX {
-            fmt.Print("EAST ")
-        }
-        if playerX < alienX {
-            fmt.Print("WEST ")
-        }
-        fmt.Println()
-
-        if playerD > alienD {
-            fmt.Println("TOO FAR")
-        } else if playerD < alienD {
-            fmt.Println("NOT FAR ENOUGH")
-        }
-    }
-
-    fmt.Println("YOUR TIME HAS RUN OUT!!!")
 }
 ```
 
