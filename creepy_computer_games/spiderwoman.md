@@ -21,34 +21,38 @@ Take too many turns and you’ll **transform into a fly**, forever trapped in he
 ## Pseudocode
 
 ```plaintext
-SET number_of_goes = 0
-CLEAR screen
-CHOOSE a random letter (A-Z)
+START
+SET goes = 0
+CHOOSE a random secret letter (A-Z)
 PRINT "SPIDERWOMAN HAS CHOSEN"
 
-REPEAT UNTIL guessed OR 15 tries used
+LOOP:
+    PRINT "TRY A WORD"
     ASK player for a word
-    INCREASE number_of_goes
-    IF word too short (<4) OR too long (>8), ask again
+    INCREASE goes by 1
+    IF word is shorter than 4 OR longer than 8 THEN
+        CONTINUE LOOP (a bad word still costs a go)
 
-    CHECK if the word contains the chosen letter
-    IF yes:
-        PRINT "YES – IT’S ONE OF THOSE"
-        ASK if player wants to guess the letter
-        IF yes:
-            ASK for guess
-            IF correct:
-                PRINT "OK – YOU CAN GO"
-                END game
-            ELSE:
-                PRINT "YOU ARE TOO LATE"
-                END game
-    ELSE:
-        PRINT "IT’S NOT IN THAT WORD"
+    IF word contains the secret letter THEN
+        PRINT "YES - IT'S ONE OF THOSE"
+        ASK "DO YOU WANT TO GUESS ? (Y OR N)"
+        IF answer is not N THEN
+            ASK for the guess
+            IF guess is the secret letter THEN
+                PRINT "OK - YOU CAN GO (THIS TIME)"
+            ELSE
+                PRINT "YOU ARE NOW A FLY"
+            END GAME
+    ELSE
+        PRINT "IT'S NOT IN THAT WORD"
+        WAIT a moment
 
+    IF goes is more than 15 THEN
+        PRINT "YOU ARE TOO LATE"
+        PRINT "YOU ARE NOW A FLY"
+        END GAME
+    CLEAR screen
 END LOOP
-
-IF 15 tries used THEN PRINT "YOU ARE NOW A FLY"
 ```
 
 ---
@@ -57,22 +61,27 @@ IF 15 tries used THEN PRINT "YOU ARE NOW A FLY"
 
 ```mermaid
 flowchart TD
-    A[Start Game] --> B[Choose random letter A-Z]
-    B --> C[Ask for a word]
-    C --> D[Increase guess counter]
-    D --> E[Check word length 4-8]
-    E -->|Invalid| C
-    E --> F[Does word contain the letter?]
-    F -->|No| G[Show not in that word]
-    G --> H[Delay and repeat]
-    F -->|Yes| I[Show yes, it is one of those]
-    I --> J[Ask if player wants to guess]
-    J -->|No| H
-    J -->|Yes| K[Ask for guess]
-    K --> L[Correct?]
-    L -->|Yes| M[Player escapes and game ends]
-    L -->|No| N[Player is too late and game ends]
-    H --> O["If more than 15 tries: You are now a fly"]
+    A([Start]) --> B[Set goes to 0 and choose a secret letter A-Z]
+    B --> C["Print SPIDERWOMAN HAS CHOSEN"]
+    C --> D[Ask for a word and add 1 to goes]
+    D --> E{Length 4 to 8?}
+    E -->|No, still costs a go| D
+    E -->|Yes| F{Does the word contain her letter?}
+    F -->|No| G["Print IT'S NOT IN THAT WORD and wait"]
+    F -->|Yes| H["Print YES - IT'S ONE OF THOSE and ask if you want to guess"]
+    H --> I{Answer N?}
+    I -->|Yes| J
+    I -->|No| K[Ask for the guess]
+    K --> L{Right letter?}
+    L -->|Yes| M["Print OK - YOU CAN GO"]
+    L -->|No| N["Print YOU ARE NOW A FLY"]
+    G --> J{More than 15 goes?}
+    J -->|Yes| O["Print YOU ARE TOO LATE and YOU ARE NOW A FLY"]
+    J -->|No| P[Clear the screen]
+    P --> D
+    M --> Z([End])
+    N --> Z
+    O --> Z
 ```
 
 ---
@@ -83,6 +92,7 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 LET G=0
@@ -94,11 +104,12 @@ flowchart TD
 70 PRINT
 80 PRINT "TRY A WORD"
 90 PRINT
-100 INPUT W$
-110 LET G=G+1
-120 LET L=LEN(W$)
-130 IF L<4 OR L>8 THEN GOTO 70
-140 LET F=0
+100 PRINT
+110 INPUT W$
+120 LET G=G+1
+130 LET L=LEN(W$)
+140 IF L<4 OR L>8 THEN GOTO 70
+150 LET F=0
 160 FOR I=1 TO L
 170 LET A$=W$(I TO I)
 180 IF A$=T$ THEN LET F=1
@@ -113,10 +124,11 @@ flowchart TD
 270 GOTO 70
 280 PRINT "YES - IT'S ONE OF THOSE"
 290 PRINT
-300 PRINT "DO YOU WANT TO GUESS? (Y OR N)"
+300 PRINT "DO YOU WANT TO GUESS ? (Y OR N)"
 310 INPUT R$
 320 IF R$="N" THEN GOTO 250
-330 PRINT "WHAT IS YOUR GUESS THEN?"
+330 PRINT
+340 PRINT "WHAT IS YOUR GUESS THEN ? "
 350 INPUT G$
 360 IF G$<>T$ THEN GOTO 410
 370 PRINT "OK - YOU CAN GO"
@@ -133,102 +145,344 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
+using System.Threading;
 
 class Spiderwoman
 {
     static void Main()
     {
-        Random rnd = new Random();
-        char target = (char)('A' + rnd.Next(0, 26));
-        int tries = 0;
+        Random random = new Random();
+        char secret = (char)('A' + random.Next(26)); // Her secret letter
+        int goes = 0;
 
-        Console.WriteLine("SPIDERWOMAN HAS CHOSEN...");
-        Console.WriteLine("Try to find her letter!");
+        Console.WriteLine("SPIDERWOMAN");
+        Console.WriteLine("HAS CHOSEN");
 
-        while (tries < 15)
+        while (true)
         {
-            Console.Write("\nEnter a word (4-8 letters): ");
-            string word = Console.ReadLine()?.ToUpper() ?? "";
-            tries++;
+            Console.WriteLine();
+            Console.WriteLine("TRY A WORD");
+            Console.WriteLine();
+            Console.WriteLine();
+            string? word = Ask();
+            if (word is null) return; // No more input: give up quietly
+            goes++;
 
             if (word.Length < 4 || word.Length > 8)
-                continue;
+                continue; // Like the book, a bad word still costs a go
 
-            if (word.Contains(target))
+            if (word.Contains(secret))
             {
-                Console.WriteLine("Yes - it’s one of those!");
-                Console.Write("Do you want to guess the letter? (Y/N): ");
-                var answer = Console.ReadKey(true).KeyChar;
-                if (char.ToUpper(answer) == 'Y')
+                Console.WriteLine("YES - IT'S ONE OF THOSE");
+                Console.WriteLine();
+                Console.WriteLine("DO YOU WANT TO GUESS ? (Y OR N)");
+                string? answer = Ask();
+                if (answer is null) return;
+
+                if (answer.Trim() != "N")
                 {
-                    Console.Write("\nWhat’s your guess? ");
-                    var guess = Console.ReadKey(true).KeyChar;
-                    if (char.ToUpper(guess) == target)
+                    Console.WriteLine();
+                    Console.WriteLine("WHAT IS YOUR GUESS THEN ? ");
+                    string? guess = Ask();
+                    if (guess is null) return;
+
+                    if (guess.Trim() == secret.ToString())
                     {
-                        Console.WriteLine("\nOK – you can go (this time)!");
-                        return;
+                        Console.WriteLine("OK - YOU CAN GO");
+                        Console.WriteLine("(THIS TIME)");
                     }
                     else
                     {
-                        Console.WriteLine("\nYou are too late… You are now a fly!");
-                        return;
+                        Console.WriteLine("YOU ARE NOW A FLY");
                     }
+                    return;
                 }
             }
             else
             {
-                Console.WriteLine("It's not in that word.");
+                Console.WriteLine();
+                Console.WriteLine("IT'S NOT IN THAT WORD");
+                Thread.Sleep(1000);
             }
-        }
 
-        Console.WriteLine("\nYou’ve taken too long... You are now a fly!");
+            if (goes > 15)
+            {
+                Console.WriteLine("YOU ARE TOO LATE");
+                Console.WriteLine("YOU ARE NOW A FLY");
+                return;
+            }
+
+            Console.Write("\x1b[2J\x1b[H"); // Clear the screen, like CLS
+        }
+    }
+
+    static string? Ask()
+    {
+        Console.Write("? ");
+        return Console.ReadLine()?.ToUpperInvariant();
     }
 }
 ```
 
 </details>
 
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `Spider` knows her secret letter and only answers questions about it. `SpiderwomanGame` runs the goes, and the keyboard and the screen hide behind `IPlayerInput` and `IScreen`, so the game never needs to know about them (and a test never has to wait for the pause). Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same Spiderwoman.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same Spiderwoman: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new SpiderwomanGame(new Spider(random), new ConsoleInput(), new ConsoleScreen());
+game.Run();
+```
+
+#### SpiderwomanGame.cs
+
+```csharp
+// The game loop: give Spiderwoman words until she admits her letter is in one.
+public class SpiderwomanGame(Spider spider, IPlayerInput input, IScreen screen)
+{
+    private const int MinLength = 4;
+    private const int MaxLength = 8;
+    private const int GoesAllowed = 15;
+
+    public void Run()
+    {
+        Console.WriteLine("SPIDERWOMAN");
+        Console.WriteLine("HAS CHOSEN");
+
+        for (int goes = 1; ; goes++)
+        {
+            Console.WriteLine();
+            Console.WriteLine("TRY A WORD");
+            Console.WriteLine();
+            Console.WriteLine();
+
+            string? word = input.AskForLine();
+            if (word is null) return; // No more input: give up quietly
+
+            if (word.Length < MinLength || word.Length > MaxLength)
+                continue; // Like the book, a bad word still costs a go
+
+            if (spider.FindsLetterIn(word))
+            {
+                Console.WriteLine("YES - IT'S ONE OF THOSE");
+                Console.WriteLine();
+                Console.WriteLine("DO YOU WANT TO GUESS ? (Y OR N)");
+
+                string? answer = input.AskForLine();
+                if (answer is null) return;
+
+                if (answer != "N")
+                {
+                    Console.WriteLine();
+                    Console.WriteLine("WHAT IS YOUR GUESS THEN ? ");
+
+                    string? guess = input.AskForLine();
+                    if (guess is null) return;
+
+                    Finish(spider.IsHerLetter(guess) ? Ending.Escaped : Ending.WrongGuess);
+                    return;
+                }
+            }
+            else
+            {
+                Console.WriteLine();
+                Console.WriteLine("IT'S NOT IN THAT WORD");
+                screen.Pause();
+            }
+
+            if (goes > GoesAllowed)
+            {
+                Finish(Ending.TooLate);
+                return;
+            }
+
+            screen.Clear();
+        }
+    }
+
+    private static void Finish(Ending ending)
+    {
+        switch (ending)
+        {
+            case Ending.Escaped:
+                Console.WriteLine("OK - YOU CAN GO");
+                Console.WriteLine("(THIS TIME)");
+                break;
+            case Ending.WrongGuess:
+                Console.WriteLine("YOU ARE NOW A FLY");
+                break;
+            case Ending.TooLate:
+                Console.WriteLine("YOU ARE TOO LATE");
+                Console.WriteLine("YOU ARE NOW A FLY");
+                break;
+        }
+    }
+}
+```
+
+#### Spider.cs
+
+```csharp
+// Spiderwoman herself. She knows one secret letter and nothing else.
+public class Spider
+{
+    private readonly char secretLetter;
+
+    public Spider(Random random)
+    {
+        secretLetter = (char)('A' + random.Next(26));
+    }
+
+    public bool FindsLetterIn(string word) => word.Contains(secretLetter);
+
+    public bool IsHerLetter(string guess) => guess == secretLetter.ToString();
+}
+```
+
+#### Ending.cs
+
+```csharp
+public enum Ending
+{
+    Escaped,    // The player guessed her letter
+    WrongGuess, // The player guessed wrong
+    TooLate,    // More than 15 goes
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "give me a line, in capitals". Where it comes from
+// (keyboard, test, a very nervous fly) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    string? AskForLine();
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public string? AskForLine()
+    {
+        Console.Write("? ");
+        return Console.ReadLine()?.Trim().ToUpperInvariant();
+    }
+}
+```
+
+#### IScreen.cs
+
+```csharp
+// CLS and the pause, kept out of the game so a test never has to wait.
+public interface IScreen
+{
+    void Clear();
+    void Pause();
+}
+```
+
+#### ConsoleScreen.cs
+
+```csharp
+public class ConsoleScreen : IScreen
+{
+    public void Clear() => Console.Write("\x1b[2J\x1b[H"); // Like CLS
+
+    public void Pause() => Thread.Sleep(1000);
+}
+```
+
+</details>
+
+
 ---
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
+import time
 
-def spiderwoman():
-    target = chr(random.randint(65, 90))  # A-Z
-    tries = 0
-    print("SPIDERWOMAN HAS CHOSEN...")
-    print("Try to find her letter!")
+secret = chr(random.randint(ord("A"), ord("Z")))  # Her secret letter
+goes = 0
 
-    while tries < 15:
-        word = input("\nEnter a word (4-8 letters): ").upper()
-        tries += 1
-        if len(word) < 4 or len(word) > 8:
-            continue
 
-        if target in word:
-            print("Yes - it's one of those!")
-            choice = input("Do you want to guess the letter? (Y/N): ").upper()
-            if choice == "Y":
-                guess = input("What’s your guess? ").upper()
-                if guess == target:
-                    print("OK – you can go (this time)!")
-                    return
-                else:
-                    print("You are too late... You are now a fly!")
-                    return
-        else:
-            print("It's not in that word.")
+def ask():
+    try:
+        return input("? ").upper()
+    except EOFError:
+        return None
 
-    print("\nYou’ve taken too long... You are now a fly!")
 
-if __name__ == "__main__":
-    spiderwoman()
+print("SPIDERWOMAN")
+print("HAS CHOSEN")
+
+while True:
+    print()
+    print("TRY A WORD")
+    print()
+    print()
+    word = ask()
+    if word is None:
+        break  # No more input: give up quietly
+    goes += 1
+
+    if len(word) < 4 or len(word) > 8:
+        continue  # Like the book, a bad word still costs a go
+
+    if secret in word:
+        print("YES - IT'S ONE OF THOSE")
+        print()
+        print("DO YOU WANT TO GUESS ? (Y OR N)")
+        answer = ask()
+        if answer is None:
+            break
+
+        if answer.strip() != "N":
+            print()
+            print("WHAT IS YOUR GUESS THEN ? ")
+            guess = ask()
+            if guess is None:
+                break
+
+            if guess.strip() == secret:
+                print("OK - YOU CAN GO")
+                print("(THIS TIME)")
+            else:
+                print("YOU ARE NOW A FLY")
+            break
+    else:
+        print()
+        print("IT'S NOT IN THAT WORD")
+        time.sleep(1)
+
+    if goes > 15:
+        print("YOU ARE TOO LATE")
+        print("YOU ARE NOW A FLY")
+        break
+
+    print("\x1b[2J\x1b[H", end="")  # Clear the screen, like CLS
 ```
 
 </details>
@@ -237,113 +491,370 @@ if __name__ == "__main__":
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
 import java.util.Scanner;
 
 public class Spiderwoman {
-    public static void main(String[] args) {
-        Random rnd = new Random();
-        char target = (char) ('A' + rnd.nextInt(26));
-        int tries = 0;
-        Scanner scanner = new Scanner(System.in);
+    private static final Scanner scanner = new Scanner(System.in);
 
-        System.out.println("SPIDERWOMAN HAS CHOSEN...");
-        System.out.println("Try to find her letter!");
+    public static void main(String[] args) throws InterruptedException {
+        Random random = new Random();
+        char secret = (char) ('A' + random.nextInt(26)); // Her secret letter
+        int goes = 0;
 
-        while (tries < 15) {
-            System.out.print("\nEnter a word (4-8 letters): ");
-            if (!scanner.hasNextLine()) return;
-            String word = scanner.nextLine().toUpperCase();
-            tries++;
+        System.out.println("SPIDERWOMAN");
+        System.out.println("HAS CHOSEN");
 
-            if (word.length() < 4 || word.length() > 8) continue;
+        while (true) {
+            System.out.println();
+            System.out.println("TRY A WORD");
+            System.out.println();
+            System.out.println();
+            String word = ask();
+            if (word == null) return; // No more input: give up quietly
+            goes++;
 
-            if (word.indexOf(target) >= 0) {
-                System.out.println("Yes - it's one of those!");
-                System.out.print("Do you want to guess the letter? (Y/N): ");
-                if (!scanner.hasNextLine()) return;
-                String choice = scanner.nextLine().trim().toUpperCase();
-                if (choice.equals("Y")) {
-                    System.out.print("What's your guess? ");
-                    if (!scanner.hasNextLine()) return;
-                    String guess = scanner.nextLine().trim().toUpperCase();
-                    if (guess.length() == 1 && guess.charAt(0) == target) {
-                        System.out.println("OK - you can go (this time)!");
+            if (word.length() < 4 || word.length() > 8)
+                continue; // Like the book, a bad word still costs a go
+
+            if (word.indexOf(secret) >= 0) {
+                System.out.println("YES - IT'S ONE OF THOSE");
+                System.out.println();
+                System.out.println("DO YOU WANT TO GUESS ? (Y OR N)");
+                String answer = ask();
+                if (answer == null) return;
+
+                if (!answer.trim().equals("N")) {
+                    System.out.println();
+                    System.out.println("WHAT IS YOUR GUESS THEN ? ");
+                    String guess = ask();
+                    if (guess == null) return;
+
+                    if (guess.trim().equals(String.valueOf(secret))) {
+                        System.out.println("OK - YOU CAN GO");
+                        System.out.println("(THIS TIME)");
                     } else {
-                        System.out.println("You are too late... You are now a fly!");
+                        System.out.println("YOU ARE NOW A FLY");
                     }
                     return;
                 }
             } else {
-                System.out.println("It's not in that word.");
+                System.out.println();
+                System.out.println("IT'S NOT IN THAT WORD");
+                Thread.sleep(1000);
             }
-        }
 
-        System.out.println("\nYou've taken too long... You are now a fly!");
+            if (goes > 15) {
+                System.out.println("YOU ARE TOO LATE");
+                System.out.println("YOU ARE NOW A FLY");
+                return;
+            }
+
+            System.out.print("\u001b[2J\u001b[H"); // Clear the screen, like CLS
+        }
+    }
+
+    private static String ask() {
+        System.out.print("? ");
+        System.out.flush();
+        if (!scanner.hasNextLine()) return null;
+        return scanner.nextLine().toUpperCase();
     }
 }
 ```
 
 </details>
 
----
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same Spiderwoman.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same Spiderwoman: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        SpiderwomanGame game = new SpiderwomanGame(new Spider(random), new ConsoleInput(), new ConsoleScreen());
+        game.run();
+    }
+}
+```
+
+#### SpiderwomanGame.java
+
+```java
+import java.util.Optional;
+
+// The game loop: give Spiderwoman words until she admits her letter is in one.
+public class SpiderwomanGame {
+    private static final int MIN_LENGTH = 4;
+    private static final int MAX_LENGTH = 8;
+    private static final int GOES_ALLOWED = 15;
+
+    private final Spider spider;
+    private final PlayerInput input;
+    private final Screen screen;
+
+    public SpiderwomanGame(Spider spider, PlayerInput input, Screen screen) {
+        this.spider = spider;
+        this.input = input;
+        this.screen = screen;
+    }
+
+    public void run() {
+        System.out.println("SPIDERWOMAN");
+        System.out.println("HAS CHOSEN");
+
+        for (int goes = 1; ; goes++) {
+            System.out.println();
+            System.out.println("TRY A WORD");
+            System.out.println();
+            System.out.println();
+
+            Optional<String> word = input.askForLine();
+            if (word.isEmpty()) return; // No more input: give up quietly
+
+            if (word.get().length() < MIN_LENGTH || word.get().length() > MAX_LENGTH)
+                continue; // Like the book, a bad word still costs a go
+
+            if (spider.findsLetterIn(word.get())) {
+                System.out.println("YES - IT'S ONE OF THOSE");
+                System.out.println();
+                System.out.println("DO YOU WANT TO GUESS ? (Y OR N)");
+
+                Optional<String> answer = input.askForLine();
+                if (answer.isEmpty()) return;
+
+                if (!answer.get().equals("N")) {
+                    System.out.println();
+                    System.out.println("WHAT IS YOUR GUESS THEN ? ");
+
+                    Optional<String> guess = input.askForLine();
+                    if (guess.isEmpty()) return;
+
+                    finish(spider.isHerLetter(guess.get()) ? Ending.ESCAPED : Ending.WRONG_GUESS);
+                    return;
+                }
+            } else {
+                System.out.println();
+                System.out.println("IT'S NOT IN THAT WORD");
+                screen.pause();
+            }
+
+            if (goes > GOES_ALLOWED) {
+                finish(Ending.TOO_LATE);
+                return;
+            }
+
+            screen.clear();
+        }
+    }
+
+    private static void finish(Ending ending) {
+        switch (ending) {
+            case ESCAPED -> {
+                System.out.println("OK - YOU CAN GO");
+                System.out.println("(THIS TIME)");
+            }
+            case WRONG_GUESS -> System.out.println("YOU ARE NOW A FLY");
+            case TOO_LATE -> {
+                System.out.println("YOU ARE TOO LATE");
+                System.out.println("YOU ARE NOW A FLY");
+            }
+        }
+    }
+}
+```
+
+#### Spider.java
+
+```java
+import java.util.Random;
+
+// Spiderwoman herself. She knows one secret letter and nothing else.
+public class Spider {
+    private final char secretLetter;
+
+    public Spider(Random random) {
+        secretLetter = (char) ('A' + random.nextInt(26));
+    }
+
+    public boolean findsLetterIn(String word) {
+        return word.indexOf(secretLetter) >= 0;
+    }
+
+    public boolean isHerLetter(String guess) {
+        return guess.equals(String.valueOf(secretLetter));
+    }
+}
+```
+
+#### Ending.java
+
+```java
+public enum Ending {
+    ESCAPED,     // The player guessed her letter
+    WRONG_GUESS, // The player guessed wrong
+    TOO_LATE     // More than 15 goes
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The game only needs "give me a line, in capitals". Where it comes from
+// (keyboard, test, a very nervous fly) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<String> askForLine();
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<String> askForLine() {
+        System.out.print("? ");
+        System.out.flush();
+
+        if (!scanner.hasNextLine())
+            return Optional.empty();
+
+        return Optional.of(scanner.nextLine().trim().toUpperCase());
+    }
+}
+```
+
+#### Screen.java
+
+```java
+// CLS and the pause, kept out of the game so a test never has to wait.
+public interface Screen {
+    void clear();
+    void pause();
+}
+```
+
+#### ConsoleScreen.java
+
+```java
+public class ConsoleScreen implements Screen {
+    @Override
+    public void clear() {
+        System.out.print("\u001b[2J\u001b[H"); // Like CLS
+    }
+
+    @Override
+    public void pause() {
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+```
+
+</details>
+
 
 ---
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
-#include <cstdlib>
-#include <ctime>
-#include <algorithm>
+#include <cctype>
+#include <random>
+#include <thread>
+#include <chrono>
+
+// Reads one line in capitals. Returns false when there is no more input.
+bool ask(std::string& line) {
+    std::cout << "? " << std::flush;
+    if (!std::getline(std::cin, line)) return false;
+    for (char& c : line) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return true;
+}
+
+std::string trim(const std::string& s) {
+    size_t start = s.find_first_not_of(" \t\r");
+    if (start == std::string::npos) return "";
+    size_t end = s.find_last_not_of(" \t\r");
+    return s.substr(start, end - start + 1);
+}
 
 int main() {
-    srand(time(0));
-    char target = 'A' + rand() % 26;
-    int tries = 0;
+    std::mt19937 random(std::random_device{}());
+    char secret = static_cast<char>('A' + std::uniform_int_distribution<int>(0, 25)(random)); // Her secret letter
+    int goes = 0;
 
-    std::cout << "SPIDERWOMAN HAS CHOSEN..." << std::endl;
-    std::cout << "Try to find her letter!" << std::endl;
+    std::cout << "SPIDERWOMAN\n";
+    std::cout << "HAS CHOSEN\n";
 
-    while (tries < 15) {
-        std::cout << "\nEnter a word (4-8 letters): ";
+    while (true) {
+        std::cout << "\nTRY A WORD\n\n\n";
         std::string word;
-        if (!std::getline(std::cin, word)) return 0;
-        std::transform(word.begin(), word.end(), word.begin(), ::toupper);
-        tries++;
+        if (!ask(word)) return 0; // No more input: give up quietly
+        goes++;
 
-        if (word.length() < 4 || word.length() > 8) continue;
+        if (word.length() < 4 || word.length() > 8)
+            continue; // Like the book, a bad word still costs a go
 
-        if (word.find(target) != std::string::npos) {
-            std::cout << "Yes - it's one of those!" << std::endl;
-            std::cout << "Do you want to guess the letter? (Y/N): ";
-            std::string choice;
-            if (!std::getline(std::cin, choice)) return 0;
-            std::transform(choice.begin(), choice.end(), choice.begin(), ::toupper);
-            if (choice == "Y") {
-                std::cout << "What's your guess? ";
+        if (word.find(secret) != std::string::npos) {
+            std::cout << "YES - IT'S ONE OF THOSE\n\n";
+            std::cout << "DO YOU WANT TO GUESS ? (Y OR N)\n";
+            std::string answer;
+            if (!ask(answer)) return 0;
+
+            if (trim(answer) != "N") {
+                std::cout << "\nWHAT IS YOUR GUESS THEN ? \n";
                 std::string guess;
-                if (!std::getline(std::cin, guess)) return 0;
-                std::transform(guess.begin(), guess.end(), guess.begin(), ::toupper);
-                if (guess.length() == 1 && guess[0] == target) {
-                    std::cout << "OK - you can go (this time)!" << std::endl;
+                if (!ask(guess)) return 0;
+
+                if (trim(guess) == std::string(1, secret)) {
+                    std::cout << "OK - YOU CAN GO\n";
+                    std::cout << "(THIS TIME)\n";
                 } else {
-                    std::cout << "You are too late... You are now a fly!" << std::endl;
+                    std::cout << "YOU ARE NOW A FLY\n";
                 }
                 return 0;
             }
         } else {
-            std::cout << "It's not in that word." << std::endl;
+            std::cout << "\nIT'S NOT IN THAT WORD\n";
+            std::this_thread::sleep_for(std::chrono::seconds(1));
         }
-    }
 
-    std::cout << "\nYou've taken too long... You are now a fly!" << std::endl;
-    return 0;
+        if (goes > 15) {
+            std::cout << "YOU ARE TOO LATE\n";
+            std::cout << "YOU ARE NOW A FLY\n";
+            return 0;
+        }
+
+        std::cout << "\x1b[2J\x1b[H"; // Clear the screen, like CLS
+    }
 }
 ```
 
@@ -353,11 +864,20 @@ int main() {
 
 ## Explanation
 
-Spiderwoman secretly picks a random letter from **A-Z**.
-Each turn, you type in a word — if her letter appears within it, she’ll admit it.
-You can then decide to make a final guess.
-Get it right, and she lets you go.
-Get it wrong, and she wraps you in silk forever.
+Spiderwoman secretly picks one letter from **A** to **Z**.
+Each go you type a word of 4 to 8 letters, and she tells you whether her letter is in it.
+A word of the wrong length is thrown back, but it still counts as a go: the book's program adds 1 to `G` before it checks the length.
+
+When her letter is in your word you may stop and guess it. Anything but `N` counts as a yes.
+Guess right and she lets you go. Guess wrong and you become a fly.
+Use more than 15 goes, so the sixteenth, and you are too late.
+
+A few things about the original:
+
+- The listing in the book is the ZX81 listing. The lines marked with symbols are the changes for other computers, so there are no extra lines to add for the ZX81.
+- `T=INT(RND*26+38)` picks a ZX81 character code. On a ZX81 the codes 38 to 63 are the letters A to Z. The other computers use 65 to 90, which is why the book has conversion lines for them.
+- `FOR A=1 TO 20` is a pause, and on a ZX81 it is very short. The conversions wait one second.
+- `INPUT` on a ZX81 types in capitals, so the conversions turn what you type into capitals too.
 
 ---
 
