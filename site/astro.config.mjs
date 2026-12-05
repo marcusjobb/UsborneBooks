@@ -26,6 +26,17 @@ function remarkMermaid() {
   };
 }
 
+// All pseudokod ligger i ```plaintext-block. Shiki färglägger aldrig plaintext,
+// så vi döper om dem till vår egen pseudokod-grammatik innan expressive-code tar över.
+function remarkPseudocode() {
+  return (tree) => {
+    (function walk(node) {
+      if (node.type === 'code' && node.lang === 'plaintext') node.lang = 'pseudocode';
+      if (node.children) node.children.forEach(walk);
+    })(tree);
+  };
+}
+
 export default defineConfig({
   site: 'https://marcusjobb.github.io',
   base,
@@ -36,7 +47,10 @@ export default defineConfig({
       defaultProps: { wrap: false },
       shiki: {
         // Shiki har ingen BASIC, så vi har en egen enkel grammatik för 80-talets hemdatorer
-        langs: [JSON.parse(fs.readFileSync(new URL('./src/basic.tmLanguage.json', import.meta.url), 'utf-8'))],
+        langs: [
+          JSON.parse(fs.readFileSync(new URL('./src/basic.tmLanguage.json', import.meta.url), 'utf-8')),
+          JSON.parse(fs.readFileSync(new URL('./src/pseudocode.tmLanguage.json', import.meta.url), 'utf-8')),
+        ],
       },
     }),
     sitemap(),
@@ -44,6 +58,7 @@ export default defineConfig({
   markdown: {
     remarkPlugins: [
       remarkMermaid,
+      remarkPseudocode,
       // Relativa länkar räknas från källfilen och blir absoluta URL:er (se pluginet)
       [remarkDocLinks, { docsDir: fileURLToPath(new URL('../docs', import.meta.url)), base }],
     ],

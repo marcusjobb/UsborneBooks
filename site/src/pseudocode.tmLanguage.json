@@ -1,0 +1,61 @@
+{
+  "name": "pseudocode",
+  "displayName": "Pseudocode",
+  "scopeName": "source.pseudocode",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#control"
+    },
+    {
+      "include": "#action"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#operator"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.pseudocode",
+      "match": "(//|#|--\\s).*$"
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.pseudocode",
+          "begin": "\"",
+          "end": "\"|$"
+        },
+        {
+          "name": "string.quoted.single.pseudocode",
+          "begin": "(?<![A-Za-z])'(?=[^']*')",
+          "end": "'|$"
+        }
+      ]
+    },
+    "control": {
+      "name": "keyword.control.pseudocode",
+      "match": "\\b(START|STOP|END|IF|THEN|ELSE|ELSEIF|ENDIF|WHILE|LOOP|REPEAT|UNTIL|FOR|EACH|TO|STEP|NEXT|BREAK|CONTINUE|RETURN|GOTO|GO|AND|OR|NOT|CALL|FUNCTION|PROCEDURE|SUBROUTINE|CASE|WHEN|OTHERWISE|DO)\\b"
+    },
+    "action": {
+      "name": "entity.name.function.pseudocode",
+      "match": "\\b(PRINT|DISPLAY|SHOW|SET|LET|ASK|PROMPT|INPUT|READ|WAIT|PAUSE|CLEAR|GENERATE|PICK|CHOOSE|CHECK|ADD|SUBTRACT|CREATE|MOVE|CALCULATE|COMPUTE|INCREASE|DECREASE|INCREMENT|DECREMENT|TAKE|PLACE|UPDATE|DRAW|INITIALIZE|INITIALISE|STORE|COMPARE|RESET|PLAY|EXIT|ANNOUNCE|GIVE)\\b"
+    },
+    "number": {
+      "name": "constant.numeric.pseudocode",
+      "match": "\\b\\d+(\\.\\d+)?\\b"
+    },
+    "operator": {
+      "name": "keyword.operator.pseudocode",
+      "match": "<=|>=|<>|!=|==|[-+*=<>]"
+    }
+  }
+}
