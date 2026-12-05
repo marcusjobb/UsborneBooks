@@ -77,13 +77,6 @@ flowchart TD
 
 ## Code
 
-<details>
-<summary>Pages</summary>
-
-![Computer Nightmare, sida 1 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0003.png)
-
-</details>
-
 ---
 
 <details>
@@ -281,70 +274,6 @@ public class ComputerNightmare {
 </details>
 
 ---
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strconv"
-	"strings"
-	"time"
-)
-
-func main() {
-	insults := []string{
-		"**MICROS RULE!**",
-		"**PEOPLE ARE STUPID!**",
-		"A ROBOT FOR PRESIDENT!",
-		"COMPUTERS ARE GREAT!",
-		"I'M BETTER THAN YOU!",
-	}
-
-	score := 300
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-
-	for score > 0 && score < 500 {
-		n := rand.Intn(9) + 1
-		fmt.Printf("\nNumber: %d   Score: %d\n", n, score)
-
-		if rand.Float64() > 0.5 {
-			idx := score / 100
-			if idx >= len(insults) {
-				idx = len(insults) - 1
-			}
-			fmt.Println(insults[idx])
-		}
-
-		fmt.Print("Press number: ")
-		input, _ := reader.ReadString('\n')
-		guess, err := strconv.Atoi(strings.TrimSpace(input))
-		if err != nil {
-			guess = -1
-		}
-
-		score -= 10
-		if guess == n {
-			score += 10 + n*2
-		}
-	}
-
-	if score <= 0 {
-		fmt.Println("\nYOU'RE NOW MY SLAVE!")
-	} else {
-		fmt.Println("\nOK. YOU WIN (THIS TIME)")
-	}
-}
-```
-
-</details>
 
 ---
 
