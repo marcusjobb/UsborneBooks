@@ -22,7 +22,8 @@ LOOP forever
     DISPLAY the numbers
     WAIT for keypress
     PICK one number at random to move
-    MOVE it one step left or right (random direction)
+    PICK a second number N from 1 to 9
+    MOVE it one step left if N is 1-5, right if N is 6-9
     REDRAW the numbers
     WAIT for keypress
     ASK "WHICH NUMBER MOVED"
@@ -46,7 +47,7 @@ flowchart TD
     Place --> Show[Display the numbers]
     Show --> Wait1[Wait for keypress]
     Wait1 --> Pick[Pick one number to move]
-    Pick --> Move[Move it one step left or right]
+    Pick --> Move[Move it one step: left if N is 1-5, right if 6-9]
     Move --> Redraw[Redraw the numbers]
     Redraw --> Wait2[Wait for keypress]
     Wait2 --> Ask[Ask which number moved]
@@ -65,6 +66,7 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 DIM X(9):DIM Y(9)
@@ -113,90 +115,302 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
 
 class SpyEyes
 {
-    const int Size = 16;
-    static Random rnd = new Random();
-    static int[] x = new int[9];
-    static int[] y = new int[9];
-    static int score = 0;
+    static readonly Random rnd = new Random();
+    static readonly int[] x = new int[10]; // Index 1-9, like the book
+    static readonly int[] y = new int[10];
 
     static void Main()
     {
+        Console.WriteLine("SPY EYES");
+        Console.WriteLine("Watch the numbers. Press Enter and one of them moves.");
+        Console.WriteLine("Press Enter again, then say which one. Press Enter to start.");
+        if (!WaitForKey()) return;
+
+        int points = 0;
+
         while (true)
         {
-            PlaceNumbers();
-            Draw();
-            Console.Write("Press Enter...");
-            Console.ReadLine();
-
-            int m = rnd.Next(9);
-            int dir = rnd.Next(2) == 0 ? -1 : 1;
-            x[m] = Math.Clamp(x[m] + dir, 0, Size - 1);
-
-            Draw();
-            Console.Write("Press Enter...");
-            Console.ReadLine();
-
-            Console.Write("Which number moved (1-9)? ");
-            if (!int.TryParse(Console.ReadLine(), out int guess)) guess = -1;
-
-            if (guess == m + 1)
+            for (int i = 1; i <= 9; i++)
             {
-                Console.WriteLine("WELL SPIED!");
-                score++;
-                Console.WriteLine($"You now have {score} points");
-                Console.Write("Press Enter...");
-                Console.ReadLine();
+                x[i] = RandomNumber() + 3;
+                y[i] = RandomNumber() + 3;
             }
-            else
-            {
-                Console.WriteLine("WRONG - END OF GO");
-                Console.WriteLine($"Correct answer was {m + 1}");
-                Console.WriteLine($"You scored {score} points");
-                Console.Write("Another go? (Y/N): ");
-                string again = Console.ReadLine()?.Trim().ToUpper();
-                if (again == "Y")
-                {
-                    score = 0;
-                    continue;
-                }
-                return;
-            }
-        }
-    }
 
-    static void PlaceNumbers()
-    {
-        for (int i = 0; i < 9; i++)
-        {
-            x[i] = rnd.Next(4, 13);
-            y[i] = rnd.Next(4, 13);
-        }
-    }
+            ShowNumbers();
+            if (!WaitForKey()) return;
 
-    static void Draw()
-    {
-        char[,] grid = new char[Size, Size];
-        for (int r = 0; r < Size; r++)
-            for (int c = 0; c < Size; c++)
-                grid[r, c] = ' ';
+            int moved = RandomNumber();
+            int n = RandomNumber();
+            x[moved] += Math.Sign(n - 5.1); // 1-5 moves left, 6-9 moves right
 
-        for (int i = 0; i < 9; i++)
-            grid[y[i], x[i]] = (char)('1' + i);
+            ShowNumbers();
+            if (!WaitForKey()) return;
 
-        Console.Clear();
-        for (int r = 0; r < Size; r++)
-        {
-            for (int c = 0; c < Size; c++)
-                Console.Write(grid[r, c]);
+            ClearScreen();
             Console.WriteLine();
+            Console.WriteLine("WHICH NUMBER MOVED");
+            int? answer = ReadNumber();
+            if (answer is null) return;
+
+            if (answer == moved)
+            {
+                ClearScreen();
+                Console.WriteLine();
+                Console.WriteLine("WELL SPIED!");
+                points++;
+                Console.WriteLine($"YOU NOW HAVE {points} POINTS");
+                Console.WriteLine();
+                Console.WriteLine("PRESS A KEY");
+                if (!WaitForKey()) return;
+                continue;
+            }
+
+            ClearScreen();
+            Console.WriteLine();
+            Console.WriteLine();
+            Console.WriteLine("WRONG - END OF GO");
+            Console.WriteLine($"CORRECT ANSWER WAS {moved}");
+            Console.WriteLine($"YOU SCORED {points} POINTS");
+            Console.WriteLine("ANOTHER GO? (Y/N)");
+            string? again = Console.ReadLine();
+            if (again is null || again.Trim().ToUpper() != "Y") return;
+            points = 0;
         }
     }
+
+    static int RandomNumber() => rnd.Next(1, 10); // 1-9
+
+    static void ShowNumbers()
+    {
+        ClearScreen();
+        // Later numbers are drawn on top of earlier ones, like PRINT TAB in the book
+        var screen = new char[14, 14];
+        for (int row = 0; row < 14; row++)
+            for (int col = 0; col < 14; col++)
+                screen[row, col] = ' ';
+
+        for (int i = 1; i <= 9; i++)
+            screen[y[i], x[i]] = (char)('0' + i);
+
+        for (int row = 0; row < 14; row++)
+        {
+            var line = new char[14];
+            for (int col = 0; col < 14; col++) line[col] = screen[row, col];
+            Console.WriteLine(new string(line).TrimEnd());
+        }
+        Console.WriteLine("(PRESS ENTER)");
+    }
+
+    static bool WaitForKey() => Console.ReadLine() is not null;
+
+    static int? ReadNumber()
+    {
+        while (true)
+        {
+            Console.Write("? ");
+            string? line = Console.ReadLine();
+            if (line is null) return null; // No more input: give up quietly
+            if (int.TryParse(line.Trim(), out int number)) return number;
+            Console.WriteLine("Please type a number.");
+        }
+    }
+
+    static void ClearScreen() => Console.Write("\x1b[2J\x1b[H");
+}
+```
+
+</details>
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `NumberField` owns the nine numbers and knows how to scatter, move and draw them. `SpyEyesGame` runs the rounds and keeps the score, and the keyboard hides behind `IPlayerInput`. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same game.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same game: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new SpyEyesGame(new NumberField(random), new ConsoleInput(), random);
+game.Run();
+```
+
+#### SpyEyesGame.cs
+
+```csharp
+// The game loop: show, move one number, ask which one moved.
+public class SpyEyesGame(NumberField field, IPlayerInput input, Random random)
+{
+    public void Run()
+    {
+        Console.WriteLine("SPY EYES");
+        Console.WriteLine("Watch the numbers. Press Enter and one of them moves.");
+        Console.WriteLine("Press Enter again, then say which one. Press Enter to start.");
+        if (!input.WaitForKey()) return;
+
+        while (true)
+        {
+            int points = PlayUntilWrong();
+            if (points < 0) return; // No more input
+
+            Console.WriteLine("ANOTHER GO? (Y/N)");
+            if (!input.AnswersYes()) return;
+        }
+    }
+
+    // Returns the score, or -1 if the input ran out
+    private int PlayUntilWrong()
+    {
+        int points = 0;
+
+        while (true)
+        {
+            field.Scatter();
+            Show();
+            if (!input.WaitForKey()) return -1;
+
+            int moved = field.MoveOne(random);
+            Show();
+            if (!input.WaitForKey()) return -1;
+
+            Screen.Clear();
+            Console.WriteLine();
+            Console.WriteLine("WHICH NUMBER MOVED");
+            int? answer = input.AskForNumber();
+            if (answer is null) return -1;
+
+            Screen.Clear();
+            if (answer != moved)
+            {
+                Console.WriteLine();
+                Console.WriteLine();
+                Console.WriteLine("WRONG - END OF GO");
+                Console.WriteLine($"CORRECT ANSWER WAS {moved}");
+                Console.WriteLine($"YOU SCORED {points} POINTS");
+                return points;
+            }
+
+            points++;
+            Console.WriteLine();
+            Console.WriteLine("WELL SPIED!");
+            Console.WriteLine($"YOU NOW HAVE {points} POINTS");
+            Console.WriteLine();
+            Console.WriteLine("PRESS A KEY");
+            if (!input.WaitForKey()) return -1;
+        }
+    }
+
+    private void Show()
+    {
+        Screen.Clear();
+        foreach (string line in field.Render())
+            Console.WriteLine(line);
+        Console.WriteLine("(PRESS ENTER)");
+    }
+}
+```
+
+#### NumberField.cs
+
+```csharp
+// Nine numbers scattered over a small patch of screen.
+public class NumberField(Random random)
+{
+    private const int Size = 14;
+    private readonly int[] column = new int[10]; // Index 1-9, like the book
+    private readonly int[] row = new int[10];
+
+    public void Scatter()
+    {
+        for (int number = 1; number <= 9; number++)
+        {
+            column[number] = random.Next(1, 10) + 3;
+            row[number] = random.Next(1, 10) + 3;
+        }
+    }
+
+    // Moves one number a step left or right and returns which one it was
+    public int MoveOne(Random dice)
+    {
+        int moved = dice.Next(1, 10);
+        int n = dice.Next(1, 10);
+        column[moved] += Math.Sign(n - 5.1); // 1-5 moves left, 6-9 moves right
+        return moved;
+    }
+
+    // Later numbers cover earlier ones, just like PRINT TAB in the book
+    public IEnumerable<string> Render()
+    {
+        var screen = new char[Size][];
+        for (int r = 0; r < Size; r++)
+            screen[r] = new string(' ', Size).ToCharArray();
+
+        for (int number = 1; number <= 9; number++)
+            screen[row[number]][column[number]] = (char)('0' + number);
+
+        return screen.Select(line => new string(line).TrimEnd());
+    }
+}
+```
+
+#### Screen.cs
+
+```csharp
+public static class Screen
+{
+    // ANSI escape codes: clear the screen and move the cursor home
+    public static void Clear() => Console.Write("\x1b[2J\x1b[H");
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// What the game needs from the player. Where it comes from
+// (keyboard, test, a very sharp-eyed spy) is somebody else's problem.
+public interface IPlayerInput
+{
+    // False when there is no more input
+    bool WaitForKey();
+
+    // Null when there is no more input
+    int? AskForNumber();
+
+    bool AnswersYes();
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public bool WaitForKey() => Console.ReadLine() is not null;
+
+    public int? AskForNumber()
+    {
+        while (true)
+        {
+            Console.Write("? ");
+            string? line = Console.ReadLine();
+            if (line is null) return null;
+            if (int.TryParse(line.Trim(), out int number)) return number;
+            Console.WriteLine("Please type a number.");
+        }
+    }
+
+    public bool AnswersYes() => Console.ReadLine()?.Trim().ToUpper() == "Y";
 }
 ```
 
@@ -204,58 +418,113 @@ class SpyEyes
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
 
-SIZE = 16
 
-def place_numbers():
-    xs = [random.randint(4, 12) for _ in range(9)]
-    ys = [random.randint(4, 12) for _ in range(9)]
-    return xs, ys
+def clear_screen():
+    print("\x1b[2J\x1b[H", end="")
 
-def draw(xs, ys):
-    grid = [[" " for _ in range(SIZE)] for _ in range(SIZE)]
-    for i in range(9):
-        grid[ys[i]][xs[i]] = str(i + 1)
-    print()
-    for row in grid:
-        print("".join(row))
+
+def random_number():
+    return random.randint(1, 9)
+
+
+def show_numbers(x, y):
+    clear_screen()
+    # Later numbers are drawn on top of earlier ones, like PRINT TAB in the book
+    screen = [[" "] * 14 for _ in range(14)]
+    for i in range(1, 10):
+        screen[y[i]][x[i]] = str(i)
+    for row in screen:
+        print("".join(row).rstrip())
+    print("(PRESS ENTER)")
+
+
+def wait_for_key():
+    try:
+        input()
+        return True
+    except EOFError:
+        return False
+
+
+def read_number():
+    while True:
+        try:
+            line = input("? ")
+        except EOFError:
+            return None  # No more input: give up quietly
+        try:
+            return int(line.strip())
+        except ValueError:
+            print("Please type a number.")
+
 
 def spy_eyes():
-    score = 0
+    print("SPY EYES")
+    print("Watch the numbers. Press Enter and one of them moves.")
+    print("Press Enter again, then say which one. Press Enter to start.")
+    if not wait_for_key():
+        return
+
+    points = 0
+    x = [0] * 10  # Index 1-9, like the book
+    y = [0] * 10
+
     while True:
-        xs, ys = place_numbers()
-        draw(xs, ys)
-        input("Press Enter...")
+        for i in range(1, 10):
+            x[i] = random_number() + 3
+            y[i] = random_number() + 3
 
-        m = random.randint(0, 8)
-        direction = random.choice([-1, 1])
-        xs[m] = max(0, min(SIZE - 1, xs[m] + direction))
-
-        draw(xs, ys)
-        input("Press Enter...")
-
-        try:
-            guess = int(input("Which number moved (1-9)? "))
-        except ValueError:
-            guess = -1
-
-        if guess == m + 1:
-            print("WELL SPIED!")
-            score += 1
-            print(f"You now have {score} points")
-            input("Press Enter...")
-        else:
-            print("WRONG - END OF GO")
-            print(f"Correct answer was {m + 1}")
-            print(f"You scored {score} points")
-            again = input("Another go? (Y/N): ").strip().upper()
-            if again == "Y":
-                score = 0
-                continue
+        show_numbers(x, y)
+        if not wait_for_key():
             return
+
+        moved = random_number()
+        n = random_number()
+        x[moved] += -1 if n <= 5 else 1  # SGN(N-5.1): 1-5 left, 6-9 right
+
+        show_numbers(x, y)
+        if not wait_for_key():
+            return
+
+        clear_screen()
+        print()
+        print("WHICH NUMBER MOVED")
+        answer = read_number()
+        if answer is None:
+            return
+
+        if answer == moved:
+            clear_screen()
+            print()
+            print("WELL SPIED!")
+            points += 1
+            print(f"YOU NOW HAVE {points} POINTS")
+            print()
+            print("PRESS A KEY")
+            if not wait_for_key():
+                return
+            continue
+
+        clear_screen()
+        print()
+        print()
+        print("WRONG - END OF GO")
+        print(f"CORRECT ANSWER WAS {moved}")
+        print(f"YOU SCORED {points} POINTS")
+        print("ANOTHER GO? (Y/N)")
+        try:
+            again = input()
+        except EOFError:
+            return
+        if again.strip().upper() != "Y":
+            return
+        points = 0
+
 
 if __name__ == "__main__":
     spy_eyes()
@@ -265,84 +534,326 @@ if __name__ == "__main__":
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
 import java.util.Scanner;
 
 public class SpyEyes {
-    static final int SIZE = 16;
-    static Random rnd = new Random();
-    static int[] x = new int[9];
-    static int[] y = new int[9];
-    static int score = 0;
-    static Scanner scanner = new Scanner(System.in);
+    static final Random rnd = new Random();
+    static final Scanner scanner = new Scanner(System.in);
+    static final int[] x = new int[10]; // Index 1-9, like the book
+    static final int[] y = new int[10];
 
     public static void main(String[] args) {
+        System.out.println("SPY EYES");
+        System.out.println("Watch the numbers. Press Enter and one of them moves.");
+        System.out.println("Press Enter again, then say which one. Press Enter to start.");
+        if (!waitForKey()) return;
+
+        int points = 0;
+
         while (true) {
-            placeNumbers();
-            draw();
-            System.out.print("Press Enter...");
-            if (!scanner.hasNextLine()) return;
-            scanner.nextLine();
-
-            int m = rnd.nextInt(9);
-            int dir = rnd.nextBoolean() ? 1 : -1;
-            x[m] = Math.max(0, Math.min(SIZE - 1, x[m] + dir));
-
-            draw();
-            System.out.print("Press Enter...");
-            if (!scanner.hasNextLine()) return;
-            scanner.nextLine();
-
-            System.out.print("Which number moved (1-9)? ");
-            if (!scanner.hasNextLine()) return;
-            int guess;
-            try {
-                guess = Integer.parseInt(scanner.nextLine().trim());
-            } catch (NumberFormatException e) {
-                guess = -1;
+            for (int i = 1; i <= 9; i++) {
+                x[i] = randomNumber() + 3;
+                y[i] = randomNumber() + 3;
             }
 
-            if (guess == m + 1) {
+            showNumbers();
+            if (!waitForKey()) return;
+
+            int moved = randomNumber();
+            int n = randomNumber();
+            x[moved] += n <= 5 ? -1 : 1; // SGN(N-5.1): 1-5 left, 6-9 right
+
+            showNumbers();
+            if (!waitForKey()) return;
+
+            clearScreen();
+            System.out.println();
+            System.out.println("WHICH NUMBER MOVED");
+            Integer answer = readNumber();
+            if (answer == null) return;
+
+            if (answer == moved) {
+                clearScreen();
+                System.out.println();
                 System.out.println("WELL SPIED!");
-                score++;
-                System.out.println("You now have " + score + " points");
-                System.out.print("Press Enter...");
-                if (!scanner.hasNextLine()) return;
-                scanner.nextLine();
-            } else {
-                System.out.println("WRONG - END OF GO");
-                System.out.println("Correct answer was " + (m + 1));
-                System.out.println("You scored " + score + " points");
-                System.out.print("Another go? (Y/N): ");
-                if (!scanner.hasNextLine()) return;
-                String again = scanner.nextLine().trim().toUpperCase();
-                if (again.equals("Y")) {
-                    score = 0;
-                    continue;
-                }
-                return;
+                points++;
+                System.out.println("YOU NOW HAVE " + points + " POINTS");
+                System.out.println();
+                System.out.println("PRESS A KEY");
+                if (!waitForKey()) return;
+                continue;
+            }
+
+            clearScreen();
+            System.out.println();
+            System.out.println();
+            System.out.println("WRONG - END OF GO");
+            System.out.println("CORRECT ANSWER WAS " + moved);
+            System.out.println("YOU SCORED " + points + " POINTS");
+            System.out.println("ANOTHER GO? (Y/N)");
+            if (!scanner.hasNextLine()) return;
+            if (!scanner.nextLine().trim().equalsIgnoreCase("Y")) return;
+            points = 0;
+        }
+    }
+
+    static int randomNumber() {
+        return rnd.nextInt(9) + 1; // 1-9
+    }
+
+    static void showNumbers() {
+        clearScreen();
+        // Later numbers are drawn on top of earlier ones, like PRINT TAB in the book
+        char[][] screen = new char[14][14];
+        for (char[] row : screen) java.util.Arrays.fill(row, ' ');
+        for (int i = 1; i <= 9; i++)
+            screen[y[i]][x[i]] = (char) ('0' + i);
+        for (char[] row : screen)
+            System.out.println(new String(row).stripTrailing());
+        System.out.println("(PRESS ENTER)");
+    }
+
+    static boolean waitForKey() {
+        if (!scanner.hasNextLine()) return false;
+        scanner.nextLine();
+        return true;
+    }
+
+    static Integer readNumber() {
+        while (true) {
+            System.out.print("? ");
+            if (!scanner.hasNextLine()) return null; // No more input: give up quietly
+            try {
+                return Integer.parseInt(scanner.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Please type a number.");
             }
         }
     }
 
-    static void placeNumbers() {
-        for (int i = 0; i < 9; i++) {
-            x[i] = 4 + rnd.nextInt(9);
-            y[i] = 4 + rnd.nextInt(9);
+    static void clearScreen() {
+        System.out.print("\u001b[2J\u001b[H");
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same game.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same game: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        SpyEyesGame game = new SpyEyesGame(new NumberField(random), new ConsoleInput(), random);
+        game.run();
+    }
+}
+```
+
+#### SpyEyesGame.java
+
+```java
+import java.util.Random;
+
+// The game loop: show, move one number, ask which one moved.
+public class SpyEyesGame {
+    private final NumberField field;
+    private final PlayerInput input;
+    private final Random random;
+
+    public SpyEyesGame(NumberField field, PlayerInput input, Random random) {
+        this.field = field;
+        this.input = input;
+        this.random = random;
+    }
+
+    public void run() {
+        System.out.println("SPY EYES");
+        System.out.println("Watch the numbers. Press Enter and one of them moves.");
+        System.out.println("Press Enter again, then say which one. Press Enter to start.");
+        if (!input.waitForKey()) return;
+
+        while (true) {
+            int points = playUntilWrong();
+            if (points < 0) return; // No more input
+
+            System.out.println("ANOTHER GO? (Y/N)");
+            if (!input.answersYes()) return;
         }
     }
 
-    static void draw() {
-        char[][] grid = new char[SIZE][SIZE];
-        for (char[] row : grid) java.util.Arrays.fill(row, ' ');
-        for (int i = 0; i < 9; i++) grid[y[i]][x[i]] = (char) ('1' + i);
+    // Returns the score, or -1 if the input ran out
+    private int playUntilWrong() {
+        int points = 0;
 
-        System.out.println();
-        for (char[] row : grid) {
-            System.out.println(new String(row));
+        while (true) {
+            field.scatter();
+            show();
+            if (!input.waitForKey()) return -1;
+
+            int moved = field.moveOne(random);
+            show();
+            if (!input.waitForKey()) return -1;
+
+            Screen.clear();
+            System.out.println();
+            System.out.println("WHICH NUMBER MOVED");
+            Integer answer = input.askForNumber();
+            if (answer == null) return -1;
+
+            Screen.clear();
+            if (answer != moved) {
+                System.out.println();
+                System.out.println();
+                System.out.println("WRONG - END OF GO");
+                System.out.println("CORRECT ANSWER WAS " + moved);
+                System.out.println("YOU SCORED " + points + " POINTS");
+                return points;
+            }
+
+            points++;
+            System.out.println();
+            System.out.println("WELL SPIED!");
+            System.out.println("YOU NOW HAVE " + points + " POINTS");
+            System.out.println();
+            System.out.println("PRESS A KEY");
+            if (!input.waitForKey()) return -1;
         }
+    }
+
+    private void show() {
+        Screen.clear();
+        for (String line : field.render())
+            System.out.println(line);
+        System.out.println("(PRESS ENTER)");
+    }
+}
+```
+
+#### NumberField.java
+
+```java
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+
+// Nine numbers scattered over a small patch of screen.
+public class NumberField {
+    private static final int SIZE = 14;
+    private final int[] column = new int[10]; // Index 1-9, like the book
+    private final int[] row = new int[10];
+    private final Random random;
+
+    public NumberField(Random random) {
+        this.random = random;
+    }
+
+    public void scatter() {
+        for (int number = 1; number <= 9; number++) {
+            column[number] = random.nextInt(9) + 1 + 3;
+            row[number] = random.nextInt(9) + 1 + 3;
+        }
+    }
+
+    // Moves one number a step left or right and returns which one it was
+    public int moveOne(Random dice) {
+        int moved = dice.nextInt(9) + 1;
+        int n = dice.nextInt(9) + 1;
+        column[moved] += n <= 5 ? -1 : 1; // SGN(N-5.1): 1-5 left, 6-9 right
+        return moved;
+    }
+
+    // Later numbers cover earlier ones, just like PRINT TAB in the book
+    public List<String> render() {
+        char[][] screen = new char[SIZE][SIZE];
+        for (char[] line : screen) Arrays.fill(line, ' ');
+        for (int number = 1; number <= 9; number++)
+            screen[row[number]][column[number]] = (char) ('0' + number);
+
+        List<String> lines = new ArrayList<>();
+        for (char[] line : screen) lines.add(new String(line).stripTrailing());
+        return lines;
+    }
+}
+```
+
+#### Screen.java
+
+```java
+public final class Screen {
+    private Screen() {
+    }
+
+    // ANSI escape codes: clear the screen and move the cursor home
+    public static void clear() {
+        System.out.print("\u001b[2J\u001b[H");
+    }
+}
+```
+
+#### PlayerInput.java
+
+```java
+// What the game needs from the player. Where it comes from
+// (keyboard, test, a very sharp-eyed spy) is somebody else's problem.
+public interface PlayerInput {
+    // False when there is no more input
+    boolean waitForKey();
+
+    // Null when there is no more input
+    Integer askForNumber();
+
+    boolean answersYes();
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public boolean waitForKey() {
+        if (!scanner.hasNextLine()) return false;
+        scanner.nextLine();
+        return true;
+    }
+
+    @Override
+    public Integer askForNumber() {
+        while (true) {
+            System.out.print("? ");
+            if (!scanner.hasNextLine()) return null;
+            try {
+                return Integer.parseInt(scanner.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Please type a number.");
+            }
+        }
+    }
+
+    @Override
+    public boolean answersYes() {
+        return scanner.hasNextLine() && scanner.nextLine().trim().equalsIgnoreCase("Y");
     }
 }
 ```
@@ -351,88 +862,108 @@ public class SpyEyes {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
-#include <cstdlib>
-#include <ctime>
-#include <algorithm>
+#include <random>
+#include <optional>
 
-const int SIZE = 16;
-int x[9], y[9];
-int score = 0;
+std::mt19937 rng(std::random_device{}());
+int x[10], y[10]; // Index 1-9, like the book
 
-void placeNumbers() {
-    for (int i = 0; i < 9; i++) {
-        x[i] = 4 + rand() % 9;
-        y[i] = 4 + rand() % 9;
-    }
+int randomNumber() {
+    return std::uniform_int_distribution<int>(1, 9)(rng);
 }
 
-void draw() {
-    char grid[SIZE][SIZE];
-    for (int r = 0; r < SIZE; r++)
-        for (int c = 0; c < SIZE; c++)
-            grid[r][c] = ' ';
+void clearScreen() {
+    std::cout << "\x1b[2J\x1b[H";
+}
 
-    for (int i = 0; i < 9; i++)
-        grid[y[i]][x[i]] = '1' + i;
+void showNumbers() {
+    clearScreen();
+    // Later numbers are drawn on top of earlier ones, like PRINT TAB in the book
+    std::string screen[14];
+    for (auto& row : screen) row = std::string(14, ' ');
+    for (int i = 1; i <= 9; i++)
+        screen[y[i]][x[i]] = static_cast<char>('0' + i);
+    for (auto& row : screen) {
+        std::string line = row;
+        line.erase(line.find_last_not_of(' ') + 1);
+        std::cout << line << "\n";
+    }
+    std::cout << "(PRESS ENTER)" << std::endl;
+}
 
-    std::cout << std::endl;
-    for (int r = 0; r < SIZE; r++) {
-        for (int c = 0; c < SIZE; c++)
-            std::cout << grid[r][c];
-        std::cout << std::endl;
+bool waitForKey() {
+    std::string line;
+    return static_cast<bool>(std::getline(std::cin, line));
+}
+
+std::optional<int> readNumber() {
+    std::string line;
+    while (true) {
+        std::cout << "? " << std::flush;
+        if (!std::getline(std::cin, line)) return std::nullopt; // No more input: give up quietly
+        try {
+            size_t used = 0;
+            int number = std::stoi(line, &used);
+            if (line.find_first_not_of(" \t\r", used) == std::string::npos) return number;
+        } catch (...) {
+        }
+        std::cout << "Please type a number." << std::endl;
     }
 }
 
 int main() {
-    srand(time(0));
+    std::cout << "SPY EYES\n";
+    std::cout << "Watch the numbers. Press Enter and one of them moves.\n";
+    std::cout << "Press Enter again, then say which one. Press Enter to start." << std::endl;
+    if (!waitForKey()) return 0;
+
+    int points = 0;
 
     while (true) {
-        placeNumbers();
-        draw();
-        std::cout << "Press Enter...";
-        std::string line;
-        if (!std::getline(std::cin, line)) return 0;
-
-        int m = rand() % 9;
-        int dir = (rand() % 2 == 0) ? -1 : 1;
-        x[m] = std::max(0, std::min(SIZE - 1, x[m] + dir));
-
-        draw();
-        std::cout << "Press Enter...";
-        if (!std::getline(std::cin, line)) return 0;
-
-        std::cout << "Which number moved (1-9)? ";
-        if (!std::getline(std::cin, line)) return 0;
-        int guess;
-        try {
-            guess = std::stoi(line);
-        } catch (...) {
-            guess = -1;
+        for (int i = 1; i <= 9; i++) {
+            x[i] = randomNumber() + 3;
+            y[i] = randomNumber() + 3;
         }
 
-        if (guess == m + 1) {
-            std::cout << "WELL SPIED!" << std::endl;
-            score++;
-            std::cout << "You now have " << score << " points" << std::endl;
-            std::cout << "Press Enter...";
-            if (!std::getline(std::cin, line)) return 0;
-        } else {
-            std::cout << "WRONG - END OF GO" << std::endl;
-            std::cout << "Correct answer was " << (m + 1) << std::endl;
-            std::cout << "You scored " << score << " points" << std::endl;
-            std::cout << "Another go? (Y/N): ";
-            if (!std::getline(std::cin, line)) return 0;
-            std::transform(line.begin(), line.end(), line.begin(), ::toupper);
-            if (line == "Y") {
-                score = 0;
-                continue;
-            }
-            return 0;
+        showNumbers();
+        if (!waitForKey()) return 0;
+
+        int moved = randomNumber();
+        int n = randomNumber();
+        x[moved] += n <= 5 ? -1 : 1; // SGN(N-5.1): 1-5 left, 6-9 right
+
+        showNumbers();
+        if (!waitForKey()) return 0;
+
+        clearScreen();
+        std::cout << "\nWHICH NUMBER MOVED\n";
+        std::optional<int> answer = readNumber();
+        if (!answer) return 0;
+
+        if (*answer == moved) {
+            clearScreen();
+            points++;
+            std::cout << "\nWELL SPIED!\n";
+            std::cout << "YOU NOW HAVE " << points << " POINTS\n";
+            std::cout << "\nPRESS A KEY" << std::endl;
+            if (!waitForKey()) return 0;
+            continue;
         }
+
+        clearScreen();
+        std::cout << "\n\nWRONG - END OF GO\n";
+        std::cout << "CORRECT ANSWER WAS " << moved << "\n";
+        std::cout << "YOU SCORED " << points << " POINTS\n";
+        std::cout << "ANOTHER GO? (Y/N)" << std::endl;
+        std::string again;
+        if (!std::getline(std::cin, again)) return 0;
+        if (again != "Y" && again != "y") return 0;
+        points = 0;
     }
 }
 ```
@@ -442,6 +973,8 @@ int main() {
 ## Explanation
 
 Nine numbers are scattered across the screen. After you look them over and press a key, one number silently shifts one step to the left or right. Press a key again, then guess which number moved. Guess right and your score climbs; guess wrong and the round ends with your final score.
+
+The book picks the direction with `SGN(N-5.1)`, where N is a second number from 1 to 9, so a number moves left five times out of nine. Numbers can land on top of each other, just as in the book, so now and then the one that moved was hiding under another. The book waits for any key with `INKEY$`; the modern versions wait for Enter instead.
 
 ## Challenges
 
