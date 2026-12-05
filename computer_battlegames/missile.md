@@ -857,6 +857,7 @@ public class ConsoleInput implements PlayerInput {
 
 ```cpp
 #include <iostream>
+#include <cstdlib>
 #include <string>
 #include <random>
 #include <thread>
@@ -930,13 +931,13 @@ int main() {
         draw(x, plane, y, fired, 4 - next);
         if (hit) {
             cout << "HIT" << endl;
-            return 0;
+            quick_exit(0); // The reader thread is stuck in getline, so don't wait for it
         }
         this_thread::sleep_for(chrono::milliseconds(FRAME_MS));
     }
 
     cout << "MISSED" << endl;
-    return 0;
+    quick_exit(0); // The reader thread is stuck in getline, so don't wait for it
 }
 ```
 
