@@ -48,14 +48,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Iceberg, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames24.png)  
-![Iceberg, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames25.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -339,101 +331,6 @@ public class Iceberg {
 
         scanner.close();
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	gridSize := 8
-	playerX, playerY := rand.Intn(gridSize), rand.Intn(gridSize)
-	enemyX, enemyY := rand.Intn(gridSize), rand.Intn(gridSize)
-	icebergs := make(map[[2]int]bool)
-
-	// Place icebergs
-	for i := 0; i < 4; i++ {
-		for {
-			x, y := rand.Intn(gridSize), rand.Intn(gridSize)
-			if !icebergs[[2]int{x, y}] && (x != playerX || y != playerY) && (x != enemyX || y != enemyY) {
-				icebergs[[2]int{x, y}] = true
-				break
-			}
-		}
-	}
-
-	for turn := 0; turn < 10; turn++ {
-		for x := 0; x < gridSize; x++ {
-			for y := 0; y < gridSize; y++ {
-				switch {
-				case x == playerX && y == playerY:
-					fmt.Print("P ")
-				case x == enemyX && y == enemyY:
-					fmt.Print("E ")
-				case icebergs[[2]int{x, y}]:
-					fmt.Print("I ")
-				default:
-					fmt.Print(". ")
-				}
-			}
-			fmt.Println()
-		}
-
-		var move string
-		fmt.Print("Move (N/S/E/W): ")
-		fmt.Scan(&move)
-
-		switch move {
-		case "N":
-			if playerX > 0 {
-				playerX--
-			}
-		case "S":
-			if playerX < gridSize-1 {
-				playerX++
-			}
-		case "E":
-			if playerY < gridSize-1 {
-				playerY++
-			}
-		case "W":
-			if playerY > 0 {
-				playerY--
-			}
-		}
-
-		if icebergs[[2]int{playerX, playerY}] {
-			fmt.Println("You hit an iceberg!")
-			return
-		}
-
-		if playerX == enemyX && playerY == enemyY {
-			fmt.Println("You've been caught!")
-			return
-		}
-
-		enemyX += rand.Intn(3) - 1
-		enemyY += rand.Intn(3) - 1
-
-		if icebergs[[2]int{enemyX, enemyY}] {
-			fmt.Println("Enemy hit an iceberg! You're safe!")
-			return
-		}
-	}
-
-	fmt.Println("You escaped!")
 }
 ```
 
