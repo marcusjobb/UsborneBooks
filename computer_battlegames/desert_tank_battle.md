@@ -64,14 +64,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Desert Tank Battle, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames10.png)  
-![Desert Tank Battle, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames11.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -241,65 +233,6 @@ public class DesertTankBattle {
         System.out.println("DISASTER - YOU FAILED");
         System.out.println("RETREAT IN DISGRACE");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	fmt.Println("DESERT TANK BATTLE")
-	rand.Seed(time.Now().UnixNano())
-	targetDirection := rand.Intn(181) - 90
-	targetDistance := rand.Float64()
-
-	for attempt := 0; attempt < 5; attempt++ {
-		var playerDirection int
-		var playerElevation int
-		fmt.Print("DIRECTION (-90 TO 90) ? ")
-		fmt.Scan(&playerDirection)
-
-		fmt.Print("ELEVATION (0 TO 90) ? ")
-		fmt.Scan(&playerElevation)
-
-		missileDistance := math.Sin(2 * float64(playerElevation) * math.Pi / 180)
-
-		if math.Abs(float64(targetDirection-playerDirection)) < 2 &&
-			math.Abs(targetDistance-missileDistance) < 0.05 {
-			fmt.Println("*KABOOOMMM*")
-			fmt.Println("YOU'VE DONE IT")
-			return
-		}
-
-		fmt.Print("MISSILE LANDED ")
-		if targetDirection > playerDirection {
-			fmt.Print("TO THE LEFT ")
-		}
-		if targetDirection < playerDirection {
-			fmt.Print("TO THE RIGHT ")
-		}
-		if missileDistance > targetDistance {
-			fmt.Println("NOT FAR ENOUGH")
-		}
-		if missileDistance < targetDistance {
-			fmt.Println("TOO FAR")
-		}
-	}
-
-	fmt.Println("DISASTER - YOU FAILED")
-	fmt.Println("RETREAT IN DISGRACE")
 }
 ```
 
