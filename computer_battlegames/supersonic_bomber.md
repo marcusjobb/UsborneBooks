@@ -62,6 +62,7 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 CLS
@@ -78,7 +79,7 @@ flowchart TD
 120 FOR I=1 TO 5
 130 PRINT I;
 140 FOR J=1 TO B(I)
-150 PRINT "*";
+150 PRINT "**";
 160 NEXT J
 170 PRINT
 180 NEXT I
@@ -103,52 +104,191 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
+using System.Diagnostics;
 
 class SupersonicBomber
 {
     static void Main()
     {
-        Console.WriteLine("Supersonic Bomber");
+        Console.WriteLine("SUPERSONIC BOMBER");
         Random random = new Random();
         int score = 0;
 
-        for (int round = 1; round <= 10; round++)
+        // The ZX81 gave you less time for each go. Here: 5 seconds first, half a second last.
+        for (int go = 10; go >= 1; go--)
         {
-            int[] populations = new int[5];
+            int[] robots = new int[5];
+            int highest = 0;
             for (int i = 0; i < 5; i++)
-                populations[i] = random.Next(1, 11);
+            {
+                robots[i] = random.Next(1, 11);
+                if (robots[i] > robots[highest]) highest = i; // A tie goes to the lowest number
+            }
 
-            int maxIndex = 0;
-            for (int i = 1; i < populations.Length; i++)
-                if (populations[i] > populations[maxIndex])
-                    maxIndex = i;
-
-            Console.WriteLine("Targets:");
+            Console.WriteLine();
             for (int i = 0; i < 5; i++)
-                Console.WriteLine($"Target {i + 1}: {populations[i]}");
+                Console.WriteLine($"{i + 1} {new string('*', robots[i] * 2)}");
 
-            int choice;
-            do
-            {
-                Console.Write("Select a target (1-5): ");
-            } while (!int.TryParse(Console.ReadLine(), out choice) || choice < 1 || choice > 5);
-            choice--; // Convert to 0-based index
+            Console.Write("Bomb which target? ");
+            var clock = Stopwatch.StartNew();
+            string? answer = Console.ReadLine();
+            if (answer is null) return; // No more input: give up quietly
 
-            if (choice == maxIndex)
+            if (clock.Elapsed.TotalSeconds > go * 0.5)
             {
-                Console.WriteLine("Correct! Highest population hit.");
+                Console.WriteLine("TOO LATE");
+                continue;
+            }
+
+            if (int.TryParse(answer, out int target) && target - 1 == highest)
                 score++;
-            }
-            else
-            {
-                Console.WriteLine("Incorrect. You missed the highest population.");
-            }
         }
 
-        Console.WriteLine($"Final Score: {score} out of 10");
+        Console.WriteLine($"YOU HIT {score} OUT OF 10");
+        Console.WriteLine("HIGH DENSITY TARGETS");
+        Console.WriteLine(score == 10 ? "YOU'RE A HERO" : "TOUGH - YOU FAILED");
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `TargetMap` holds one satellite photo and knows which target is densest, `BombingRun` flies the ten goes and keeps the score, and the keyboard hides behind `IPlayerInput`, which also measures how long you took. It is longer than the straight conversion. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same mission.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same mission: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var mission = new BombingRun(random, new ConsoleInput());
+mission.Fly();
+```
+
+#### BombingRun.cs
+
+```csharp
+// The mission: ten goes, less time for each one, one bomb per go.
+public class BombingRun(Random random, IPlayerInput input)
+{
+    private const int Goes = 10;
+    private const double SecondsPerGoLeft = 0.5; // 5 seconds on the first go, half a second on the last
+
+    private int hits;
+
+    public void Fly()
+    {
+        Console.WriteLine("SUPERSONIC BOMBER");
+
+        for (int goesLeft = Goes; goesLeft >= 1; goesLeft--)
+        {
+            var map = new TargetMap(random);
+            Show(map);
+
+            TimedAnswer? answer = input.AskForTarget("Bomb which target?");
+            if (answer is null) return; // No more input: give up quietly
+
+            if (answer.Seconds > goesLeft * SecondsPerGoLeft)
+            {
+                Console.WriteLine("TOO LATE");
+                continue;
+            }
+
+            if (answer.Text == map.Densest().ToString())
+                hits++;
+        }
+
+        Report();
+    }
+
+    private static void Show(TargetMap map)
+    {
+        Console.WriteLine();
+        for (int target = 1; target <= TargetMap.Targets; target++)
+            Console.WriteLine($"{target} {new string('*', map.RobotsAt(target) * 2)}");
+    }
+
+    private void Report()
+    {
+        Console.WriteLine($"YOU HIT {hits} OUT OF {Goes}");
+        Console.WriteLine("HIGH DENSITY TARGETS");
+        Console.WriteLine(hits == Goes ? "YOU'RE A HERO" : "TOUGH - YOU FAILED");
+    }
+}
+```
+
+#### TargetMap.cs
+
+```csharp
+// One satellite photo: five targets and how many robots live at each.
+public class TargetMap
+{
+    public const int Targets = 5;
+
+    private readonly int[] robots = new int[Targets];
+
+    public TargetMap(Random random)
+    {
+        for (int i = 0; i < Targets; i++)
+            robots[i] = random.Next(1, 11);
+    }
+
+    public int RobotsAt(int target) => robots[target - 1];
+
+    // The target to bomb. A tie goes to the lowest number.
+    public int Densest()
+    {
+        int densest = 1;
+        for (int target = 2; target <= Targets; target++)
+            if (RobotsAt(target) > RobotsAt(densest)) densest = target;
+        return densest;
+    }
+}
+```
+
+#### TimedAnswer.cs
+
+```csharp
+// What the pilot typed, and how long it took
+public record TimedAnswer(string Text, double Seconds);
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "which target, and how fast?". Where the answer comes
+// from (keyboard, test, a very jumpy co-pilot) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    TimedAnswer? AskForTarget(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+using System.Diagnostics;
+
+public class ConsoleInput : IPlayerInput
+{
+    public TimedAnswer? AskForTarget(string question)
+    {
+        Console.Write($"{question} ");
+        var clock = Stopwatch.StartNew();
+        string? answer = Console.ReadLine();
+
+        return answer is null ? null : new TimedAnswer(answer.Trim(), clock.Elapsed.TotalSeconds);
     }
 }
 ```
@@ -157,36 +297,47 @@ class SupersonicBomber
 
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
+import time
 
-print("Supersonic Bomber")
+print("SUPERSONIC BOMBER")
 score = 0
 
-for round in range(10):
-    populations = [random.randint(1, 10) for _ in range(5)]
-    max_index = populations.index(max(populations))
+# The ZX81 gave you less time for each go. Here: 5 seconds first, half a second last.
+for go in range(10, 0, -1):
+    robots = [random.randint(1, 10) for _ in range(5)]
+    highest = robots.index(max(robots))  # A tie goes to the lowest number
 
-    print("Targets:")
-    for i, pop in enumerate(populations, start=1):
-        print(f"Target {i}: {pop}")
+    print()
+    for i, count in enumerate(robots, start=1):
+        print(i, "*" * (count * 2))
 
-    choice = int(input("Select a target (1-5): ")) - 1
+    started = time.monotonic()
+    try:
+        answer = input("Bomb which target? ")
+    except EOFError:
+        raise SystemExit  # No more input: give up quietly
 
-    if choice == max_index:
-        print("Correct! Highest population hit.")
+    if time.monotonic() - started > go * 0.5:
+        print("TOO LATE")
+        continue
+
+    if answer.strip() == str(highest + 1):
         score += 1
-    else:
-        print("Incorrect. You missed the highest population.")
 
-print(f"Final Score: {score} out of 10")
+print(f"YOU HIT {score} OUT OF 10")
+print("HIGH DENSITY TARGETS")
+print("YOU'RE A HERO" if score == 10 else "TOUGH - YOU FAILED")
 ```
 
 </details>
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
@@ -198,39 +349,194 @@ public class SupersonicBomber {
         Random random = new Random();
         int score = 0;
 
-        System.out.println("Supersonic Bomber");
+        System.out.println("SUPERSONIC BOMBER");
 
-        for (int round = 1; round <= 10; round++) {
-            int[] populations = new int[5];
+        // The ZX81 gave you less time for each go. Here: 5 seconds first, half a second last.
+        for (int go = 10; go >= 1; go--) {
+            int[] robots = new int[5];
+            int highest = 0;
             for (int i = 0; i < 5; i++) {
-                populations[i] = random.nextInt(10) + 1;
+                robots[i] = random.nextInt(10) + 1;
+                if (robots[i] > robots[highest]) highest = i; // A tie goes to the lowest number
             }
 
-            int maxIndex = 0;
-            for (int i = 1; i < populations.length; i++) {
-                if (populations[i] > populations[maxIndex]) {
-                    maxIndex = i;
-                }
+            System.out.println();
+            for (int i = 0; i < 5; i++) {
+                System.out.println((i + 1) + " " + "*".repeat(robots[i] * 2));
             }
 
-            System.out.println("Targets:");
-            for (int i = 0; i < populations.length; i++) {
-                System.out.println("Target " + (i + 1) + ": " + populations[i]);
+            System.out.print("Bomb which target? ");
+            long started = System.nanoTime();
+            if (!scanner.hasNextLine()) return; // No more input: give up quietly
+            String answer = scanner.nextLine().trim();
+
+            if ((System.nanoTime() - started) / 1e9 > go * 0.5) {
+                System.out.println("TOO LATE");
+                continue;
             }
 
-            System.out.print("Select a target (1-5): ");
-            int choice = scanner.nextInt() - 1;
-
-            if (choice == maxIndex) {
-                System.out.println("Correct! Highest population hit.");
-                score++;
-            } else {
-                System.out.println("Incorrect. You missed the highest population.");
-            }
+            if (answer.equals(String.valueOf(highest + 1))) score++;
         }
 
-        System.out.println("Final Score: " + score + " out of 10");
-        scanner.close();
+        System.out.println("YOU HIT " + score + " OUT OF 10");
+        System.out.println("HIGH DENSITY TARGETS");
+        System.out.println(score == 10 ? "YOU'RE A HERO" : "TOUGH - YOU FAILED");
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same mission.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same mission: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        BombingRun mission = new BombingRun(random, new ConsoleInput());
+        mission.fly();
+    }
+}
+```
+
+#### BombingRun.java
+
+```java
+import java.util.Optional;
+import java.util.Random;
+
+// The mission: ten goes, less time for each one, one bomb per go.
+public class BombingRun {
+    private static final int GOES = 10;
+    private static final double SECONDS_PER_GO_LEFT = 0.5; // 5 seconds on the first go, half a second on the last
+
+    private final Random random;
+    private final PlayerInput input;
+    private int hits = 0;
+
+    public BombingRun(Random random, PlayerInput input) {
+        this.random = random;
+        this.input = input;
+    }
+
+    public void fly() {
+        System.out.println("SUPERSONIC BOMBER");
+
+        for (int goesLeft = GOES; goesLeft >= 1; goesLeft--) {
+            TargetMap map = new TargetMap(random);
+            show(map);
+
+            Optional<TimedAnswer> answer = input.askForTarget("Bomb which target?");
+            if (answer.isEmpty()) return; // No more input: give up quietly
+
+            if (answer.get().seconds() > goesLeft * SECONDS_PER_GO_LEFT) {
+                System.out.println("TOO LATE");
+                continue;
+            }
+
+            if (answer.get().text().equals(String.valueOf(map.densest()))) hits++;
+        }
+
+        report();
+    }
+
+    private static void show(TargetMap map) {
+        System.out.println();
+        for (int target = 1; target <= TargetMap.TARGETS; target++) {
+            System.out.println(target + " " + "*".repeat(map.robotsAt(target) * 2));
+        }
+    }
+
+    private void report() {
+        System.out.println("YOU HIT " + hits + " OUT OF " + GOES);
+        System.out.println("HIGH DENSITY TARGETS");
+        System.out.println(hits == GOES ? "YOU'RE A HERO" : "TOUGH - YOU FAILED");
+    }
+}
+```
+
+#### TargetMap.java
+
+```java
+import java.util.Random;
+
+// One satellite photo: five targets and how many robots live at each.
+public class TargetMap {
+    public static final int TARGETS = 5;
+
+    private final int[] robots = new int[TARGETS];
+
+    public TargetMap(Random random) {
+        for (int i = 0; i < TARGETS; i++) {
+            robots[i] = random.nextInt(10) + 1;
+        }
+    }
+
+    public int robotsAt(int target) {
+        return robots[target - 1];
+    }
+
+    // The target to bomb. A tie goes to the lowest number.
+    public int densest() {
+        int densest = 1;
+        for (int target = 2; target <= TARGETS; target++) {
+            if (robotsAt(target) > robotsAt(densest)) densest = target;
+        }
+        return densest;
+    }
+}
+```
+
+#### TimedAnswer.java
+
+```java
+// What the pilot typed, and how long it took
+public record TimedAnswer(String text, double seconds) {
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The game only needs "which target, and how fast?". Where the answer comes
+// from (keyboard, test, a very jumpy co-pilot) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<TimedAnswer> askForTarget(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<TimedAnswer> askForTarget(String question) {
+        System.out.print(question + " ");
+        long started = System.nanoTime();
+
+        if (!scanner.hasNextLine())
+            return Optional.empty();
+
+        String answer = scanner.nextLine().trim();
+        return Optional.of(new TimedAnswer(answer, (System.nanoTime() - started) / 1e9));
     }
 }
 ```
@@ -239,50 +545,52 @@ public class SupersonicBomber {
 
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
+#include <string>
+#include <chrono>
 #include <cstdlib>
 #include <ctime>
 
 int main() {
-    std::cout << "Supersonic Bomber" << std::endl;
+    std::cout << "SUPERSONIC BOMBER" << std::endl;
     int score = 0;
 
     srand(time(0));
 
-    for (int round = 1; round <= 10; round++) {
-        int populations[5];
+    // The ZX81 gave you less time for each go. Here: 5 seconds first, half a second last.
+    for (int go = 10; go >= 1; go--) {
+        int robots[5];
+        int highest = 0;
         for (int i = 0; i < 5; i++) {
-            populations[i] = rand() % 10 + 1;
+            robots[i] = rand() % 10 + 1;
+            if (robots[i] > robots[highest]) highest = i; // A tie goes to the lowest number
         }
 
-        int maxIndex = 0;
-        for (int i = 1; i < 5; i++) {
-            if (populations[i] > populations[maxIndex]) {
-                maxIndex = i;
-            }
-        }
-
-        std::cout << "Targets:" << std::endl;
+        std::cout << std::endl;
         for (int i = 0; i < 5; i++) {
-            std::cout << "Target " << (i + 1) << ": " << populations[i] << std::endl;
+            std::cout << (i + 1) << " " << std::string(robots[i] * 2, '*') << std::endl;
         }
 
-        int choice;
-        std::cout << "Select a target (1-5): ";
-        std::cin >> choice;
-        choice--;
+        std::cout << "Bomb which target? ";
+        auto started = std::chrono::steady_clock::now();
+        std::string answer;
+        if (!std::getline(std::cin, answer)) return 0; // No more input: give up quietly
+        std::chrono::duration<double> took = std::chrono::steady_clock::now() - started;
 
-        if (choice == maxIndex) {
-            std::cout << "Correct! Highest population hit." << std::endl;
-            score++;
-        } else {
-            std::cout << "Incorrect. You missed the highest population." << std::endl;
+        if (took.count() > go * 0.5) {
+            std::cout << "TOO LATE" << std::endl;
+            continue;
         }
+
+        if (answer == std::to_string(highest + 1)) score++;
     }
 
-    std::cout << "Final Score: " << score << " out of 10" << std::endl;
+    std::cout << "YOU HIT " << score << " OUT OF 10" << std::endl;
+    std::cout << "HIGH DENSITY TARGETS" << std::endl;
+    std::cout << (score == 10 ? "YOU'RE A HERO" : "TOUGH - YOU FAILED") << std::endl;
     return 0;
 }
 ```
