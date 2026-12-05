@@ -66,14 +66,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Starship Takeoff, sida 1 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0005.jpg)
-![Starship Takeoff, sida 2 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0006.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -229,53 +221,6 @@ public class StarshipTakeoff {
         System.out.println();
         System.out.println("YOU FAILED - THE ALIENS GOT YOU");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	gravity := rand.Intn(20) + 1
-	weight := rand.Intn(40) + 1
-	requiredForce := gravity * weight
-
-	fmt.Println("STARSHIP TAKE-OFF")
-	fmt.Printf("GRAVITY = %d\n", gravity)
-
-	for attempt := 1; attempt <= 10; attempt++ {
-		var userForce int
-		fmt.Print("TYPE IN FORCE: ")
-		fmt.Scan(&userForce)
-
-		if userForce > requiredForce {
-			fmt.Print("TOO HIGH")
-		} else if userForce < requiredForce {
-			fmt.Print("TOO LOW")
-		} else {
-			fmt.Println("GOOD TAKE OFF")
-			return
-		}
-
-		if attempt < 10 {
-			fmt.Println(", TRY AGAIN")
-		}
-	}
-
-	fmt.Println()
-	fmt.Println("YOU FAILED - THE ALIENS GOT YOU")
 }
 ```
 
