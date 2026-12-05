@@ -71,14 +71,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Space Mines, sida 1 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0025.jpg)  
-![Space Mines, sida 2 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0026.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -275,92 +267,273 @@ class SpaceMines
 </details>
 
 <details>
-<summary>C# (SOLID OOP)</summary>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `Colony` owns the rules, `MiningGame` runs the years, and the input hides behind `IPlayerInput` so the game never has to know about the keyboard. It is longer than the straight conversion. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same colony.
+
+#### Program.cs
 
 ```csharp
-public class SalesManager
+// Pick a seed to replay the same colony: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new MiningGame(
+    new Colony(random),
+    new Market(random),
+    new ConsoleInput(),
+    random);
+
+game.Run();
+```
+
+#### MiningGame.cs
+
+```csharp
+// The game loop: show the colony, let the leader decide, move on a year.
+public class MiningGame(Colony colony, Market market, IPlayerInput input, Random random)
 {
-    private readonly Random random;
+    private const int TermInYears = 10;
+    private readonly YearEnd yearEnd = new(random);
 
-    public SalesManager(Random random)
+    public void Run()
     {
-        this.random = random;
+        GameOutcome outcome = GameOutcome.StillInOffice;
+
+        for (int year = 1; year <= TermInYears && outcome == GameOutcome.StillInOffice; year++)
+        {
+            market.NewYear();
+            ShowStatus(year);
+            Sell();
+            Buy();
+            outcome = yearEnd.Apply(colony);
+        }
+
+        if (outcome == GameOutcome.StillInOffice)
+            outcome = GameOutcome.SurvivedTerm;
+
+        Console.WriteLine(Describe(outcome));
     }
 
-    public void HandleTransaction<T>(
-        string itemName,
-        Func<int> getCurrentAmount,
-        Action<int> updateAmount,
-        Func<int> getPricePerUnit,
-        Action<int> updateMoney,
-        TransactionType type)
+    private void ShowStatus(int year)
     {
-        int currentAmount = getCurrentAmount();
-        int pricePerUnit = getPricePerUnit();
-
-        string prompt = $"How many {itemName} to {type.ToString().ToLower()}? ";
-        string errorMessage = type == TransactionType.Sell
-            ? $"Not enough {itemName}. Try again."
-            : "Not enough money. Try again.";
-
-        int amount = InputValidator.GetValidInput(
-            prompt,
-            count => ValidateTransaction(count, currentAmount, pricePerUnit, type),
-            errorMessage
-        );
-
-        updateAmount(type == TransactionType.Sell ? -amount : amount);
-        updateMoney(type == TransactionType.Sell
-            ? amount * pricePerUnit
-            : -amount * pricePerUnit);
+        Console.WriteLine();
+        Console.WriteLine($"YEAR {year}");
+        Console.WriteLine($"There are {colony.People} people in the colony.");
+        Console.WriteLine($"You have {colony.Mines} mines and ${colony.Money}.");
+        Console.WriteLine($"Satisfaction factor {colony.Satisfaction:F1}");
+        Console.WriteLine();
+        Console.WriteLine($"Your mines produced {colony.OrePerMine} tons each.");
+        colony.DigOre();
+        Console.WriteLine($"Ore in store = {colony.OreInStore} tons");
     }
 
-    private bool ValidateTransaction(int amount, int currentAmount, int price, TransactionType type)
+    private void Sell()
     {
-        return type == TransactionType.Sell
-            ? amount <= currentAmount
-            : amount * price <= currentAmount;
+        Console.WriteLine();
+        Console.WriteLine("SELLING");
+        Console.WriteLine($"Ore selling price = {market.OrePrice}");
+        Console.WriteLine($"Mine selling price = {market.MinePrice}/mine");
+
+        int ore = input.AskForNumber("How much ore to sell?", colony.CanSellOre);
+        colony.SellOre(ore, market.OrePrice);
+
+        int mines = input.AskForNumber("How many mines to sell?", colony.CanSellMines);
+        colony.SellMines(mines, market.MinePrice);
+
+        Console.WriteLine($"You have ${colony.Money}");
+    }
+
+    private void Buy()
+    {
+        Console.WriteLine();
+        Console.WriteLine("BUYING");
+
+        int food = input.AskForNumber("How much to spend on food? (appr. 100 each)", colony.CanAfford);
+        colony.BuyFood(food);
+
+        int mines = input.AskForNumber("How many more mines to buy?",
+            count => count >= 0 && colony.CanAfford(count * market.MinePrice));
+        colony.BuyMines(mines, market.MinePrice);
+    }
+
+    private static string Describe(GameOutcome outcome) => outcome switch
+    {
+        GameOutcome.SurvivedTerm => "YOU SURVIVED YOUR TERM OF OFFICE",
+        GameOutcome.Revolt => "THE PEOPLE REVOLTED",
+        GameOutcome.Overworked => "YOU'VE OVERWORKED EVERYONE",
+        GameOutcome.TooFewPeople => "NOT ENOUGH PEOPLE LEFT",
+        _ => "",
+    };
+}
+```
+
+#### Colony.cs
+
+```csharp
+// Everything the leader is responsible for, and the rules for changing it.
+public class Colony(Random random)
+{
+    public int People { get; private set; } = random.Next(40, 80);
+    public int Mines { get; private set; } = random.Next(5, 8);
+    public int Money { get; private set; } = random.Next(10, 60);
+    public int OreInStore { get; private set; }
+    public int OrePerMine { get; private set; } = random.Next(80, 120);
+    public double Satisfaction { get; private set; } = 1.0;
+
+    public bool IsHappy => Satisfaction > 1.1;
+    public bool IsGrumpy => Satisfaction < 0.9;
+
+    public int DigOre()
+    {
+        int produced = OrePerMine * Mines;
+        OreInStore += produced;
+        return produced;
+    }
+
+    public bool CanSellOre(int tons) => tons >= 0 && tons <= OreInStore;
+    public bool CanSellMines(int count) => count >= 0 && count <= Mines;
+    public bool CanAfford(int cost) => cost >= 0 && cost <= Money;
+
+    public void SellOre(int tons, int pricePerTon)
+    {
+        OreInStore -= tons;
+        Money += tons * pricePerTon;
+    }
+
+    public void SellMines(int count, int pricePerMine)
+    {
+        Mines -= count;
+        Money += count * pricePerMine;
+    }
+
+    public void BuyMines(int count, int pricePerMine)
+    {
+        Mines += count;
+        Money -= count * pricePerMine;
+    }
+
+    public void BuyFood(int budget)
+    {
+        Money -= budget;
+        double perPerson = (double)budget / People;
+
+        if (perPerson > 120) Satisfaction += 0.1;
+        if (perPerson < 80) Satisfaction -= 0.2;
+    }
+
+    public void ChangeOrePerMine(int tons) => OrePerMine = Math.Max(0, OrePerMine + tons);
+    public void ChangePopulation(int people) => People = Math.Max(0, People + people);
+    public void HalvePopulation() => People /= 2;
+    public void HalveOrePerMine() => OrePerMine /= 2;
+}
+```
+
+#### Market.cs
+
+```csharp
+// The Intergalactic Traders set new prices every year.
+public class Market(Random random)
+{
+    public int OrePrice { get; private set; }
+    public int MinePrice { get; private set; }
+
+    public void NewYear()
+    {
+        OrePrice = random.Next(7, 19);
+        MinePrice = random.Next(2000, 4000);
     }
 }
+```
 
-public enum TransactionType
+#### YearEnd.cs
+
+```csharp
+// What happens to the colony after the leader's decisions: production,
+// population, and the occasional disaster.
+public class YearEnd(Random random)
 {
-    Buy,
-    Sell
+    public GameOutcome Apply(Colony colony)
+    {
+        if (colony.Satisfaction < 0.6)
+            return GameOutcome.Revolt;
+
+        if (colony.IsHappy) colony.ChangeOrePerMine(random.Next(1, 21));
+        if (colony.IsGrumpy) colony.ChangeOrePerMine(-random.Next(1, 21));
+
+        if (colony.People / (double)colony.Mines < 10)
+            return GameOutcome.Overworked;
+
+        if (colony.IsHappy) colony.ChangePopulation(random.Next(1, 11));
+        if (colony.IsGrumpy) colony.ChangePopulation(-random.Next(1, 11));
+
+        if (colony.People < 30)
+            return GameOutcome.TooFewPeople;
+
+        if (random.NextDouble() < 0.01)
+        {
+            Console.WriteLine("RADIOACTIVE LEAK... MANY DIE");
+            colony.HalvePopulation();
+        }
+
+        if (colony.OrePerMine < 50)
+        {
+            Console.WriteLine("MARKET GLUT - PRICE DROPS");
+            colony.HalveOrePerMine();
+        }
+
+        return GameOutcome.StillInOffice;
+    }
 }
+```
 
-// Användning i MineManager:
-public class MineManager
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "ask for a number". Where the number comes from
+// (keyboard, test, AI player) is somebody else's problem.
+public interface IPlayerInput
 {
-    private readonly SalesManager salesManager;
+    int AskForNumber(string question, Func<int, bool> isAllowed);
+}
+```
 
-    public MineManager(Random random)
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public int AskForNumber(string question, Func<int, bool> isAllowed)
     {
-        this.salesManager = new SalesManager(random);
-    }
+        while (true)
+        {
+            Console.Write($"{question} ");
+            string? answer = Console.ReadLine();
 
-    public void ManageMines(ColonyResources resources)
-    {
-        // Sälja gruvor
-        salesManager.HandleTransaction<int>(
-            "mines",
-            () => resources.Mines,
-            amount => resources.Mines += amount,
-            () => random.Next(2000, 4001),
-            amount => resources.Money += amount,
-            TransactionType.Sell
-        );
+            if (answer is null)
+                throw new EndOfStreamException("No more input. The colony is left leaderless.");
 
-        // Köpa gruvor
-        salesManager.HandleTransaction<int>(
-            "mines",
-            () => resources.Money,
-            amount => resources.Money += amount,
-            () => random.Next(2000, 4001),
-            amount => resources.Money += amount,
-            TransactionType.Buy
-        );
+            if (int.TryParse(answer, out int number) && isAllowed(number))
+                return number;
+
+            Console.WriteLine("You can't do that. Try again.");
+        }
     }
+}
+```
+
+#### GameOutcome.cs
+
+```csharp
+public enum GameOutcome
+{
+    StillInOffice,
+    SurvivedTerm,
+    Revolt,
+    Overworked,
+    TooFewPeople,
 }
 ```
 
@@ -574,414 +747,315 @@ public class Colony {
 </details>
 
 <details>
-<summary>Java (SOLID OOP)</summary>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same colony.
+
+#### Main.java
 
 ```java
 import java.util.Random;
-import java.util.Scanner;
 
-public class ColonyGame {
+public class Main {
+    // Pick a seed to replay the same colony: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        MiningGame game = new MiningGame(
+                new Colony(random),
+                new Market(random),
+                new ConsoleInput(),
+                random);
+
+        game.run();
+    }
+}
+```
+
+#### MiningGame.java
+
+```java
+import java.util.Random;
+
+// The game loop: show the colony, let the leader decide, move on a year.
+public class MiningGame {
+    private static final int TERM_IN_YEARS = 10;
+
     private final Colony colony;
-    private final GameUI ui;
-    private final MarketManager marketManager;
-    private final Random random;
+    private final Market market;
+    private final PlayerInput input;
+    private final YearEnd yearEnd;
 
-    public ColonyGame() {
-        this.random = new Random();
-        this.ui = new ConsoleUI();
-        this.colony = new Colony();
-        this.marketManager = new MarketManager(random);
+    public MiningGame(Colony colony, Market market, PlayerInput input, Random random) {
+        this.colony = colony;
+        this.market = market;
+        this.input = input;
+        this.yearEnd = new YearEnd(random);
     }
 
     public void run() {
-        initializeGame();
-        while (true) {
-            ui.displayStatus(colony);
-            handleTurn();
-            if (!advanceYear()) break;
-        }
-    }
+        GameOutcome outcome = GameOutcome.STILL_IN_OFFICE;
 
-    private void initializeGame() {
-        colony.setMines(random.nextInt(5) + 3)
-             .setPopulation(random.nextInt(41) + 40)
-             .setMoney(random.nextInt(11) + 50)
-             .setOreStorage(0)
-             .setSatisfaction(1.0)
-             .setYear(1);
-    }
-
-    private void handleTurn() {
-        handleResourceManagement();
-        handleTrading();
-        handleFoodDistribution();
-    }
-
-    private void handleResourceManagement() {
-        int production = colony.produceOre(random);
-        ui.displayProduction(production, colony.getOreStorage());
-    }
-
-    private void handleTrading() {
-        Trade<Ore> oreTrade = new Trade<>(new Ore(colony.getOreStorage()), marketManager.getOrePrice());
-        Trade<Mine> mineTrade = new Trade<>(new Mine(colony.getMines()), marketManager.getMinePrice());
-
-        TradeExecutor executor = new TradeExecutor(colony, ui);
-        executor.executeTrade(oreTrade, "ore");
-        executor.executeTrade(mineTrade, "mine");
-    }
-
-    private void handleFoodDistribution() {
-        FoodManager foodManager = new FoodManager(colony);
-        int budget = ui.getFoodBudget(colony.getMoney());
-        foodManager.distributeFoodAndUpdateSatisfaction(budget);
-    }
-
-    private boolean advanceYear() {
-        if (colony.getSatisfaction() < 0.6) {
-            ui.showGameOver("The people revolted.");
-            return false;
+        for (int year = 1; year <= TERM_IN_YEARS && outcome == GameOutcome.STILL_IN_OFFICE; year++) {
+            market.newYear();
+            showStatus(year);
+            sell();
+            buy();
+            outcome = yearEnd.apply(colony);
         }
 
-        if (random.nextDouble() < 0.01) {
-            colony.handleDisaster();
-            ui.showDisasterMessage();
-        }
+        if (outcome == GameOutcome.STILL_IN_OFFICE)
+            outcome = GameOutcome.SURVIVED_TERM;
 
-        colony.incrementYear();
-
-        if (colony.getYear() > 10) {
-            ui.showVictoryMessage();
-            return false;
-        }
-        return true;
-    }
-}
-
-interface Tradeable {
-    int getQuantity();
-    void setQuantity(int quantity);
-    int getValue();
-}
-
-class Ore implements Tradeable {
-    private int quantity;
-
-    public Ore(int quantity) {
-        this.quantity = quantity;
+        System.out.println(describe(outcome));
     }
 
-    @Override
-    public int getQuantity() { return quantity; }
-
-    @Override
-    public void setQuantity(int quantity) { this.quantity = quantity; }
-
-    @Override
-    public int getValue() { return quantity; }
-}
-
-class Mine implements Tradeable {
-    private int quantity;
-
-    public Mine(int quantity) {
-        this.quantity = quantity;
+    private void showStatus(int year) {
+        System.out.println();
+        System.out.println("YEAR " + year);
+        System.out.println("There are " + colony.people() + " people in the colony.");
+        System.out.println("You have " + colony.mines() + " mines and $" + colony.money() + ".");
+        System.out.printf("Satisfaction factor %.1f%n", colony.satisfaction());
+        System.out.println();
+        System.out.println("Your mines produced " + colony.orePerMine() + " tons each.");
+        colony.digOre();
+        System.out.println("Ore in store = " + colony.oreInStore() + " tons");
     }
 
-    @Override
-    public int getQuantity() { return quantity; }
+    private void sell() {
+        System.out.println();
+        System.out.println("SELLING");
+        System.out.println("Ore selling price = " + market.orePrice());
+        System.out.println("Mine selling price = " + market.minePrice() + "/mine");
 
-    @Override
-    public void setQuantity(int quantity) { this.quantity = quantity; }
+        int ore = input.askForNumber("How much ore to sell?", colony::canSellOre);
+        colony.sellOre(ore, market.orePrice());
 
-    @Override
-    public int getValue() { return quantity; }
-}
+        int mines = input.askForNumber("How many mines to sell?", colony::canSellMines);
+        colony.sellMines(mines, market.minePrice());
 
-class Trade<T extends Tradeable> {
-    private final T commodity;
-    private final int price;
-
-    public Trade(T commodity, int price) {
-        this.commodity = commodity;
-        this.price = price;
+        System.out.println("You have $" + colony.money());
     }
 
-    public T getCommodity() { return commodity; }
-    public int getPrice() { return price; }
-}
+    private void buy() {
+        System.out.println();
+        System.out.println("BUYING");
 
-class TradeExecutor {
-    private final Colony colony;
-    private final GameUI ui;
+        int food = input.askForNumber("How much to spend on food? (appr. 100 each)", colony::canAfford);
+        colony.buyFood(food);
 
-    public TradeExecutor(Colony colony, GameUI ui) {
-        this.colony = colony;
-        this.ui = ui;
+        int mines = input.askForNumber("How many more mines to buy?",
+                count -> count >= 0 && colony.canAfford(count * market.minePrice()));
+        colony.buyMines(mines, market.minePrice());
     }
 
-    public <T extends Tradeable> void executeTrade(Trade<T> trade, String commodityName) {
-        int sellQuantity = ui.getTradeQuantity("sell", commodityName, trade.getCommodity().getQuantity());
-        if (sellQuantity > 0) {
-            colony.addMoney(sellQuantity * trade.getPrice());
-            trade.getCommodity().setQuantity(trade.getCommodity().getQuantity() - sellQuantity);
-        }
-
-        int buyQuantity = ui.getTradeQuantity("buy", commodityName, colony.getMoney() / trade.getPrice());
-        if (buyQuantity > 0) {
-            colony.spendMoney(buyQuantity * trade.getPrice());
-            trade.getCommodity().setQuantity(trade.getCommodity().getQuantity() + buyQuantity);
-        }
+    private static String describe(GameOutcome outcome) {
+        return switch (outcome) {
+            case SURVIVED_TERM -> "YOU SURVIVED YOUR TERM OF OFFICE";
+            case REVOLT -> "THE PEOPLE REVOLTED";
+            case OVERWORKED -> "YOU'VE OVERWORKED EVERYONE";
+            case TOO_FEW_PEOPLE -> "NOT ENOUGH PEOPLE LEFT";
+            case STILL_IN_OFFICE -> "";
+        };
     }
 }
+```
 
-class Colony {
+#### Colony.java
+
+```java
+import java.util.Random;
+
+// Everything the leader is responsible for, and the rules for changing it.
+public class Colony {
+    private int people;
     private int mines;
-    private int population;
     private int money;
-    private int oreStorage;
-    private double satisfaction;
-    private int year;
+    private int oreInStore = 0;
+    private int orePerMine;
+    private double satisfaction = 1.0;
 
-    // Getters and setters with builder pattern
-    public Colony setMines(int mines) { this.mines = mines; return this; }
-    public Colony setPopulation(int population) { this.population = population; return this; }
-    public Colony setMoney(int money) { this.money = money; return this; }
-    public Colony setOreStorage(int oreStorage) { this.oreStorage = oreStorage; return this; }
-    public Colony setSatisfaction(double satisfaction) { this.satisfaction = satisfaction; return this; }
-    public Colony setYear(int year) { this.year = year; return this; }
-
-    // Getters
-    public int getMines() { return mines; }
-    public int getPopulation() { return population; }
-    public int getMoney() { return money; }
-    public int getOreStorage() { return oreStorage; }
-    public double getSatisfaction() { return satisfaction; }
-    public int getYear() { return year; }
-
-    public void addMoney(int amount) { money += amount; }
-    public void spendMoney(int amount) { money -= amount; }
-    public void incrementYear() { year++; }
-
-    public int produceOre(Random random) {
-        int production = random.nextInt(81) + 40 * mines;
-        oreStorage += production;
-        return production;
+    public Colony(Random random) {
+        people = random.nextInt(40, 80);
+        mines = random.nextInt(5, 8);
+        money = random.nextInt(10, 60);
+        orePerMine = random.nextInt(80, 120);
     }
 
-    public void handleDisaster() {
-        population /= 2;
+    public int people() { return people; }
+    public int mines() { return mines; }
+    public int money() { return money; }
+    public int oreInStore() { return oreInStore; }
+    public int orePerMine() { return orePerMine; }
+    public double satisfaction() { return satisfaction; }
+
+    public boolean isHappy() { return satisfaction > 1.1; }
+    public boolean isGrumpy() { return satisfaction < 0.9; }
+
+    public int digOre() {
+        int produced = orePerMine * mines;
+        oreInStore += produced;
+        return produced;
     }
+
+    public boolean canSellOre(int tons) { return tons >= 0 && tons <= oreInStore; }
+    public boolean canSellMines(int count) { return count >= 0 && count <= mines; }
+    public boolean canAfford(int cost) { return cost >= 0 && cost <= money; }
+
+    public void sellOre(int tons, int pricePerTon) {
+        oreInStore -= tons;
+        money += tons * pricePerTon;
+    }
+
+    public void sellMines(int count, int pricePerMine) {
+        mines -= count;
+        money += count * pricePerMine;
+    }
+
+    public void buyMines(int count, int pricePerMine) {
+        mines += count;
+        money -= count * pricePerMine;
+    }
+
+    public void buyFood(int budget) {
+        money -= budget;
+        double perPerson = (double) budget / people;
+
+        if (perPerson > 120) satisfaction += 0.1;
+        if (perPerson < 80) satisfaction -= 0.2;
+    }
+
+    public void changeOrePerMine(int tons) { orePerMine = Math.max(0, orePerMine + tons); }
+    public void changePopulation(int change) { people = Math.max(0, people + change); }
+    public void halvePopulation() { people /= 2; }
+    public void halveOrePerMine() { orePerMine /= 2; }
 }
+```
 
-interface GameUI {
-    void displayStatus(Colony colony);
-    void displayProduction(int production, int storage);
-    int getTradeQuantity(String action, String commodity, int maximum);
-    int getFoodBudget(int availableMoney);
-    void showGameOver(String message);
-    void showDisasterMessage();
-    void showVictoryMessage();
-}
+#### Market.java
 
-class ConsoleUI implements GameUI {
-    private final Scanner scanner;
+```java
+import java.util.Random;
 
-    public ConsoleUI() {
-        this.scanner = new Scanner(System.in);
-    }
-
-    @Override
-    public void displayStatus(Colony colony) {
-        System.out.print("\033[H\033[2J");
-        System.out.flush();
-        System.out.printf("Year %d%n", colony.getYear());
-        System.out.printf("Population: %d, Mines: %d, Money: $%d%n",
-            colony.getPopulation(), colony.getMines(), colony.getMoney());
-        System.out.printf("Satisfaction Factor: %.1f%n", colony.getSatisfaction());
-    }
-
-    @Override
-    public void displayProduction(int production, int storage) {
-        System.out.printf("Ore Produced: %d tons, Total Ore: %d tons%n", production, storage);
-    }
-
-    @Override
-    public int getTradeQuantity(String action, String commodity, int maximum) {
-        try {
-            System.out.printf("How much %s to %s? ", commodity, action);
-            int quantity = Integer.parseInt(scanner.nextLine());
-            return quantity <= maximum ? quantity : 0;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    @Override
-    public int getFoodBudget(int availableMoney) {
-        try {
-            System.out.print("How much money to spend on food? ");
-            int budget = Integer.parseInt(scanner.nextLine());
-            return budget <= availableMoney ? budget : 0;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    @Override
-    public void showGameOver(String message) {
-        System.out.println(message + " Game Over.");
-    }
-
-    @Override
-    public void showDisasterMessage() {
-        System.out.println("Radioactive leak! Half the population died.");
-    }
-
-    @Override
-    public void showVictoryMessage() {
-        System.out.println("You survived your term of office. Congratulations!");
-    }
-}
-
-class MarketManager {
+// The Intergalactic Traders set new prices every year.
+public class Market {
     private final Random random;
+    private int orePrice;
+    private int minePrice;
 
-    public MarketManager(Random random) {
+    public Market(Random random) {
         this.random = random;
     }
 
-    public int getOrePrice() {
-        return random.nextInt(2001) + 2000;
+    public void newYear() {
+        orePrice = random.nextInt(7, 19);
+        minePrice = random.nextInt(2000, 4000);
     }
 
-    public int getMinePrice() {
-        return random.nextInt(2001) + 2000;
+    public int orePrice() { return orePrice; }
+    public int minePrice() { return minePrice; }
+}
+```
+
+#### YearEnd.java
+
+```java
+import java.util.Random;
+
+// What happens to the colony after the leader's decisions: production,
+// population, and the occasional disaster.
+public class YearEnd {
+    private final Random random;
+
+    public YearEnd(Random random) {
+        this.random = random;
+    }
+
+    public GameOutcome apply(Colony colony) {
+        if (colony.satisfaction() < 0.6)
+            return GameOutcome.REVOLT;
+
+        if (colony.isHappy()) colony.changeOrePerMine(random.nextInt(1, 21));
+        if (colony.isGrumpy()) colony.changeOrePerMine(-random.nextInt(1, 21));
+
+        if (colony.people() / (double) colony.mines() < 10)
+            return GameOutcome.OVERWORKED;
+
+        if (colony.isHappy()) colony.changePopulation(random.nextInt(1, 11));
+        if (colony.isGrumpy()) colony.changePopulation(-random.nextInt(1, 11));
+
+        if (colony.people() < 30)
+            return GameOutcome.TOO_FEW_PEOPLE;
+
+        if (random.nextDouble() < 0.01) {
+            System.out.println("RADIOACTIVE LEAK... MANY DIE");
+            colony.halvePopulation();
+        }
+
+        if (colony.orePerMine() < 50) {
+            System.out.println("MARKET GLUT - PRICE DROPS");
+            colony.halveOrePerMine();
+        }
+
+        return GameOutcome.STILL_IN_OFFICE;
     }
 }
+```
 
-class FoodManager {
-    private final Colony colony;
+#### PlayerInput.java
 
-    public FoodManager(Colony colony) {
-        this.colony = colony;
-    }
+```java
+import java.util.function.IntPredicate;
 
-    public void distributeFoodAndUpdateSatisfaction(int budget) {
-        if (budget > 0) {
-            colony.spendMoney(budget);
-            double satisfactionChange = (budget / (double)colony.getPopulation()) > 120 ? 0.1 : -0.2;
-            colony.setSatisfaction(colony.getSatisfaction() + satisfactionChange);
+// The game only needs "ask for a number". Where the number comes from
+// (keyboard, test, AI player) is somebody else's problem.
+public interface PlayerInput {
+    int askForNumber(String question, IntPredicate isAllowed);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.NoSuchElementException;
+import java.util.Scanner;
+import java.util.function.IntPredicate;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public int askForNumber(String question, IntPredicate isAllowed) {
+        while (true) {
+            System.out.print(question + " ");
+
+            if (!scanner.hasNextLine())
+                throw new NoSuchElementException("No more input. The colony is left leaderless.");
+
+            try {
+                int number = Integer.parseInt(scanner.nextLine().trim());
+                if (isAllowed.test(number))
+                    return number;
+            } catch (NumberFormatException ignored) {
+                // Not a number: fall through and ask again
+            }
+
+            System.out.println("You can't do that. Try again.");
         }
     }
 }
-
 ```
 
-</details>
+#### GameOutcome.java
 
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	// Initialize variables
-	rand.Seed(time.Now().UnixNano())
-	mines := rand.Intn(5) + 3         // 3 to 7 mines
-	population := rand.Intn(41) + 40 // 40 to 80 people
-	money := rand.Intn(11) + 50      // 50 to 60 money
-	oreStorage := 0                  // Stored ore
-	satisfaction := 1.0              // Satisfaction factor
-	year := 1
-
-	for year <= 10 {
-		fmt.Printf("\nYear %d\n", year)
-		fmt.Printf("Population: %d, Mines: %d, Money: $%d\n", population, mines, money)
-		fmt.Printf("Satisfaction Factor: %.1f\n", satisfaction)
-
-		// Ore production
-		oreProduction := (rand.Intn(81) + 40) * mines // 40 to 120 ore per mine
-		oreStorage += oreProduction
-		fmt.Printf("Ore Produced: %d tons, Total Ore: %d tons\n", oreProduction, oreStorage)
-
-		// Sell ore
-		orePrice := rand.Intn(2001) + 2000 // 2000 to 4000
-		fmt.Printf("Ore Selling Price: $%d\n", orePrice)
-		fmt.Print("How much ore to sell? ")
-		var oreToSell int
-		fmt.Scan(&oreToSell)
-		if oreToSell > oreStorage {
-			fmt.Println("Not enough ore. Try again.")
-			continue
-		}
-		oreStorage -= oreToSell
-		money += oreToSell * orePrice
-
-		// Sell mines
-		fmt.Print("How many mines to sell? ")
-		var minesToSell int
-		fmt.Scan(&minesToSell)
-		if minesToSell > mines {
-			fmt.Println("Not enough mines. Try again.")
-			continue
-		}
-		mines -= minesToSell
-		money += minesToSell * orePrice
-
-		// Buy food
-		fmt.Print("How much money to spend on food? ")
-		var foodBudget int
-		fmt.Scan(&foodBudget)
-		if foodBudget > money {
-			fmt.Println("Not enough money. Try again.")
-			continue
-		}
-		money -= foodBudget
-		if float64(foodBudget)/float64(population) > 120 {
-			satisfaction += 0.1
-		} else {
-			satisfaction -= 0.2
-		}
-
-		// Buy mines
-		mineCost := rand.Intn(2001) + 2000 // 2000 to 4000
-		fmt.Print("How many mines to buy? ")
-		var minesToBuy int
-		fmt.Scan(&minesToBuy)
-		if minesToBuy*mineCost > money {
-			fmt.Println("Not enough money. Try again.")
-			continue
-		}
-		mines += minesToBuy
-		money -= minesToBuy * mineCost
-
-		// Check satisfaction
-		if satisfaction < 0.6 {
-			fmt.Println("The people revolted. Game Over.")
-			break
-		}
-
-		// Random events
-		if rand.Float64() < 0.01 {
-			fmt.Println("Radioactive leak! Half the population died.")
-			population /= 2
-		}
-
-		// Increment year
-		year++
-	}
-
-	if year > 10 {
-		fmt.Println("You survived your term of office. Congratulations!")
-	}
+```java
+public enum GameOutcome {
+    STILL_IN_OFFICE,
+    SURVIVED_TERM,
+    REVOLT,
+    OVERWORKED,
+    TOO_FEW_PEOPLE
 }
 ```
 
