@@ -72,14 +72,6 @@ flowchart TD
 
 ## Code
 
-<details>
-<summary>Pages</summary>
-
-![Ghost Guzzler, sida 1 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0006.png)  
-![Ghost Guzzler, sida 2 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0007.png)
-
-</details>
-
 ---
 
 <details>
@@ -306,74 +298,6 @@ public class GhostGuzzler {
 </details>
 
 ---
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strings"
-	"time"
-)
-
-func play(reader *bufio.Reader) {
-	score := 0
-	player := 0
-	lives := 3
-
-	for lives > 0 {
-		ghost := rand.Intn(10)
-		caught := false
-
-		for pos := 1; pos < 18 && !caught; pos++ {
-			fmt.Println(strings.Repeat("/", lives))
-			fmt.Printf("\nGhost: %d   You: %d\n", ghost, player)
-			fmt.Print("Press M to change your number, X to guzzle, or Enter to wait: ")
-
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				fmt.Printf("\nYour Ghost Guzzling Score: %d\n", score)
-				return
-			}
-			key := strings.ToUpper(strings.TrimSpace(line))
-
-			if key == "M" {
-				player = (player + 1) % 10
-			} else if key == "X" && player == ghost {
-				fmt.Println("GOT IT!")
-				score += 18 - pos
-				caught = true
-			}
-
-			if !caught && pos == 17 {
-				lives--
-				fmt.Println("A ghost got you!")
-			}
-		}
-	}
-
-	fmt.Printf("\nYour Ghost Guzzling Score: %d\n", score)
-	fmt.Print("Another go? (Y/N): ")
-	line, err := reader.ReadString('\n')
-	if err == nil && strings.ToUpper(strings.TrimSpace(line)) == "Y" {
-		play(reader)
-	}
-}
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-	play(reader)
-}
-```
-
-</details>
 
 ---
 
