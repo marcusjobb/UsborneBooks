@@ -53,14 +53,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Asteroid Belt, sida 19 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0019.jpg)  
-![Asteroid Belt, sida 20 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0020.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -238,64 +230,6 @@ public class AsteroidBelt {
 
         System.out.println("You hit " + score + " out of 10");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	score := 0
-
-	fmt.Println("Asteroid Belt")
-
-	for g := 0; g < 10; g++ {
-		fmt.Println()
-		position := rand.Intn(18) + 1
-		rowsDown := rand.Intn(12) + 1
-		numStars := rand.Intn(9) + 1
-
-		for i := 0; i < rowsDown; i++ {
-			fmt.Println()
-		}
-
-		for i := 0; i < position; i++ {
-			fmt.Print(" ")
-		}
-		for i := 0; i < numStars; i++ {
-			fmt.Print("*")
-		}
-
-		fmt.Println()
-		fmt.Print("Enter number of stars: ")
-		var input int
-		if _, err := fmt.Scan(&input); err == nil {
-			if input == numStars {
-				fmt.Println("You destroyed it!")
-				score++
-			} else {
-				fmt.Println("Crashed into asteroid")
-				break
-			}
-		} else {
-			fmt.Println("Invalid input. Crashed into asteroid.")
-			break
-		}
-	}
-
-	fmt.Printf("You hit %d out of 10\n", score)
 }
 ```
 
