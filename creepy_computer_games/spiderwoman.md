@@ -79,14 +79,6 @@ flowchart TD
 
 ## Code
 
-<details>
-<summary>Pages</summary>
-
-![Spiderwoman, sida 1 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0008.png)  
-![Spiderwoman, sida 2 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0009.png)
-
-</details>
-
 ---
 
 <details>
@@ -297,76 +289,6 @@ public class Spiderwoman {
 </details>
 
 ---
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strings"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	target := byte('A' + rand.Intn(26))
-	tries := 0
-	reader := bufio.NewReader(os.Stdin)
-
-	fmt.Println("SPIDERWOMAN HAS CHOSEN...")
-	fmt.Println("Try to find her letter!")
-
-	for tries < 15 {
-		fmt.Print("\nEnter a word (4-8 letters): ")
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return
-		}
-		word := strings.ToUpper(strings.TrimSpace(line))
-		tries++
-
-		if len(word) < 4 || len(word) > 8 {
-			continue
-		}
-
-		if strings.IndexByte(word, target) >= 0 {
-			fmt.Println("Yes - it's one of those!")
-			fmt.Print("Do you want to guess the letter? (Y/N): ")
-			line, err = reader.ReadString('\n')
-			if err != nil {
-				return
-			}
-			choice := strings.ToUpper(strings.TrimSpace(line))
-			if choice == "Y" {
-				fmt.Print("What's your guess? ")
-				line, err = reader.ReadString('\n')
-				if err != nil {
-					return
-				}
-				guess := strings.ToUpper(strings.TrimSpace(line))
-				if len(guess) == 1 && guess[0] == target {
-					fmt.Println("OK - you can go (this time)!")
-				} else {
-					fmt.Println("You are too late... You are now a fly!")
-				}
-				return
-			}
-		} else {
-			fmt.Println("It's not in that word.")
-		}
-	}
-
-	fmt.Println("\nYou've taken too long... You are now a fly!")
-}
-```
-
-</details>
 
 ---
 
