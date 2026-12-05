@@ -16,34 +16,40 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS_DIR  = os.path.join(REPO_ROOT, "docs")
 LINKEDIN  = "https://www.linkedin.com/in/marcusmedina/"
 
-# Mappa: rotmapp → (docs-sektion, sidtitel, nav_order, beskrivning, original-länk)
+USBORNE_URL = "https://usborne.com/row/books/computer-and-coding-books"
+
+# Mappa: rotmapp → (docs-sektion, boktitel, nav_order, beskrivning, PDF på Usbornes Drive)
+# Usbornes villkor: vi får länka till PDF:erna men inte lägga upp dem, och varje
+# anpassning ska nämna boken och länka till USBORNE_URL. Det sköts nedan.
 BOOK_MAP = {
     "computer_battlegames": (
         "battlegames", "Computer Battlegames", 10,
-        "stridsbaserade spel för ZX-81, BBC Micro och Commodore 64 — moderniserade i C#.",
-        "https://drive.google.com/file/d/0Bxv0SsvibDMTVUExUjFhTURCSU0/view?usp=sharing&resourcekey=0-v2liG0G60g8b7DXjJtDBXg",
+        "battle games for the ZX-81, BBC Micro and Commodore 64, modernised in C#.",
+        "https://drive.google.com/file/d/0Bxv0SsvibDMTVUExUjFhTURCSU0/view?resourcekey=0-v2liG0G60g8b7DXjJtDBXg",
     ),
     "computer_spacegames": (
         "spacegames", "Computer Spacegames", 20,
-        "rymdspel för ZX-81, BBC Micro och Commodore 64 — moderniserade i C#.",
-        "https://usborne.com/",
+        "space games for the ZX-81, BBC Micro and Commodore 64, modernised in C#.",
+        "https://drive.google.com/file/d/0Bxv0SsvibDMTNlMwTi1PTlVxc2M/view?resourcekey=0-kaU6eyAmIVhT3_H8RkHfHA",
     ),
     "computer_spygames": (
         "spygames", "Computer Spy Games", 30,
-        "spionspel för ZX-81, BBC Micro och Commodore 64 — moderniserade i C#.",
-        "https://usborne.com/",
+        "spy games for the ZX-81, BBC Micro and Commodore 64, modernised in C#.",
+        "https://drive.google.com/file/d/0Bxv0SsvibDMTdGY0VEQzSGZnelU/view?resourcekey=0-twRy7ZBMfpwWVPpIrYm3rA",
     ),
     "creepy_computer_games": (
         "creepy", "Creepy Computer Games", 40,
-        "läskiga spel för ZX-81, BBC Micro och Commodore 64 — moderniserade i C#.",
-        "https://usborne.com/",
+        "creepy games for the ZX-81, BBC Micro and Commodore 64, modernised in C#.",
+        "https://drive.google.com/file/d/0Bxv0SsvibDMTRUl3SFRONGN0MFk/view?resourcekey=0-kcOvkkPmrMYcDp7xGzxcdg",
     ),
     "weird_computer_games": (
         "weird", "Weird Computer Games", 50,
-        "konstiga spel för ZX-81, BBC Micro och Commodore 64 — moderniserade i C#.",
-        "https://usborne.com/",
+        "weird games for the ZX-81, BBC Micro and Commodore 64, modernised in C#.",
+        "https://drive.google.com/file/d/0Bxv0SsvibDMTb2VxczM3WGNBLUE/view?resourcekey=0-j1yS0V3ZGPVB-DbKtMQw8Q",
     ),
 }
+
+COVER = "img/cover.jpg"  # enda bilden ur boken vi visar: omslaget, max 400 px brett
 
 SKIP_FILES = {"readme.md", "README.md"}
 
@@ -117,9 +123,10 @@ def extract_description(body: str) -> str | None:
 
 
 def write_index(dest_dir: str, title: str, nav_order: int, description: str,
-                original_url: str, game_count: int) -> None:
+                pdf_url: str, game_count: int, has_cover: bool) -> None:
     os.makedirs(dest_dir, exist_ok=True)
     meta_desc = f"{game_count} {description[0].upper()}{description[1:]}".rstrip(".")
+    cover = f"![Cover of {title}](./{COVER})\n\n" if has_cover else ""
     content = (
         f"---\n"
         f"title: {title}\n"
@@ -128,17 +135,30 @@ def write_index(dest_dir: str, title: str, nav_order: int, description: str,
         f"has_children: true\n"
         f"---\n\n"
         f"# {title}\n\n"
-        f"Originalboken av [Usborne Publishing]({original_url}).\n"
-        f"Kodomvandling av [Marcus Ackre Medina]({LINKEDIN}).\n\n"
-        f"{game_count} {description}\n"
+        f"{cover}"
+        f"{game_count} {description}\n\n"
+        f"- **The original book:** [{title} (PDF)]({pdf_url}), free to download from Usborne\n"
+        f"- **All of Usborne's computer books:** [usborne.com]({USBORNE_URL})\n\n"
+        f"Original book by Usborne Publishing. "
+        f"Code conversion by [Marcus Ackre Medina]({LINKEDIN}).\n"
     )
     with open(os.path.join(dest_dir, "index.md"), "w", encoding="utf-8") as f:
         f.write(content)
     print(f"  ✓ index.md")
 
 
+def credit_footer(book_title: str, pdf_url: str) -> str:
+    """Krediteringen Usbornes villkor kräver: bokens namn och länk till deras sida."""
+    return (
+        f"\n\n---\n\n"
+        f"Adapted from *{book_title}* by Usborne Publishing. "
+        f"Read the original in [the book (PDF)]({pdf_url}), "
+        f"or see [all of Usborne's computer books]({USBORNE_URL}).\n"
+    )
+
+
 def write_game_page(src_path: str, dest_dir: str, parent_title: str,
-                    nav_order: int) -> None:
+                    nav_order: int, pdf_url: str) -> None:
     with open(src_path, encoding="utf-8") as f:
         body = f.read()
 
@@ -158,7 +178,7 @@ def write_game_page(src_path: str, dest_dir: str, parent_title: str,
         f"---\n"
     )
 
-    page = front + "\n" + body
+    page = front + "\n" + body.rstrip() + credit_footer(parent_title, pdf_url)
 
     with open(os.path.join(dest_dir, fname), "w", encoding="utf-8") as f:
         f.write(page)
@@ -166,7 +186,7 @@ def write_game_page(src_path: str, dest_dir: str, parent_title: str,
 
 
 def main() -> None:
-    for src_folder, (dest_section, title, nav_order, description, original_url) in BOOK_MAP.items():
+    for src_folder, (dest_section, title, nav_order, description, pdf_url) in BOOK_MAP.items():
         src_dir  = os.path.join(REPO_ROOT, src_folder)
         dest_dir = os.path.join(DOCS_DIR, dest_section)
 
@@ -182,8 +202,8 @@ def main() -> None:
         os.makedirs(dest_dir, exist_ok=True)
         print(f"\n{src_folder}/ → docs/{dest_section}/")
 
-        write_index(dest_dir, title, nav_order, description, original_url,
-                    len(game_files))
+        write_index(dest_dir, title, nav_order, description, pdf_url,
+                    len(game_files), os.path.isfile(os.path.join(src_dir, COVER)))
 
         for i, fname in enumerate(game_files, start=1):
             write_game_page(
@@ -191,9 +211,10 @@ def main() -> None:
                 dest_dir     = dest_dir,
                 parent_title = title,
                 nav_order    = i,
+                pdf_url      = pdf_url,
             )
 
-        # Kopiera alla bildundermappar (t.ex. img/, eller creepys egennamngivna mapp)
+        # Kopiera img/ (bara omslaget, se COVER)
         for entry in sorted(os.listdir(src_dir)):
             src_sub = os.path.join(src_dir, entry)
             if not os.path.isdir(src_sub):
