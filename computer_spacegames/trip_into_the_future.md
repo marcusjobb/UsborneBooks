@@ -61,14 +61,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Trip into the Future, sida 1 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0021.jpg)  
-![Trip into the Future, sida 2 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0022.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -226,57 +218,6 @@ public class TripIntoTheFuture {
 
         scanner.close();
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	fmt.Println("TRIP INTO THE FUTURE")
-
-	rand.Seed(time.Now().UnixNano())
-	T := rand.Intn(100) + 25
-	fmt.Printf("YOU WISH TO RETURN %d YEARS IN THE FUTURE.\n", T)
-
-	var V float64
-	for {
-		fmt.Print("SPEED OF SHIP (0-1): ")
-		fmt.Scan(&V)
-		if V > 0 && V < 1 {
-			break
-		}
-	}
-
-	var D float64
-	fmt.Print("DISTANCE OF TRIP: ")
-	fmt.Scan(&D)
-
-	T1 := D / V
-	T2 := T1 / math.Sqrt(1-V*V)
-
-	fmt.Printf("YOU TOOK %.2f YEARS\n", T1)
-	fmt.Printf("AND ARRIVED %.2f YEARS IN THE FUTURE.\n", T2)
-
-	if T1 > 50 {
-		fmt.Println("YOU DIED ON THE WAY")
-	} else if math.Abs(float64(T)-T2) < 5 {
-		fmt.Println("YOU ARRIVED ON TIME")
-	} else {
-		fmt.Println("NOT EVEN CLOSE")
-	}
 }
 ```
 
