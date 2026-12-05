@@ -67,14 +67,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Alien Snipers, sida 1 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0017.jpg)  
-![Alien Snipers, sida 2 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0018.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -258,69 +250,6 @@ public class AlienSnipers {
 
         System.out.println("You hit " + score + "/10");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strconv"
-	"strings"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-
-	fmt.Println("Alien snipers")
-	var difficulty int
-	for {
-		fmt.Print("Difficulty (1-10): ")
-		input, _ := reader.ReadString('\n')
-		input = strings.TrimSpace(input)
-		difficulty, _ = strconv.Atoi(input)
-		if difficulty >= 1 && difficulty <= 10 {
-			break
-		}
-	}
-
-	score := 0
-
-	for i := 0; i < 10; i++ {
-		letter := rune(rand.Intn(26-difficulty) + 'A')
-		offset := rand.Intn(difficulty) + 1
-
-		fmt.Printf("%c %d\n", letter, offset)
-		start := time.Now()
-		correct := false
-
-		for time.Since(start).Milliseconds() < int64(200+difficulty*50) {
-			input, _ := reader.ReadString('\n')
-			input = strings.TrimSpace(input)
-			if len(input) == 1 && input[0] == byte(letter)+byte(offset) {
-				score++
-				correct = true
-				break
-			}
-		}
-
-		if !correct {
-			fmt.Println("Too slow!")
-		}
-	}
-
-	fmt.Printf("You hit %d/10\n", score)
 }
 ```
 
