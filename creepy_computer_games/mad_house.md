@@ -79,14 +79,6 @@ flowchart TD
 
 ## Code
 
-<details>
-<summary>Pages</summary>
-
-![Mad House, sida 1 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0012.png)  
-![Mad House, sida 2 — Usborne Creepy Computer Games](./creepy-computer-games/creepy-computer-games_0013.png)
-
-</details>
-
 ---
 
 <details>
@@ -335,88 +327,6 @@ public class MadHouse {
 </details>
 
 ---
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"bufio"
-	"fmt"
-	"math/rand"
-	"os"
-	"strings"
-	"time"
-)
-
-func main() {
-	const width = 31
-	rand.Seed(time.Now().UnixNano())
-	reader := bufio.NewReader(os.Stdin)
-
-	p := make([]int, 3)
-	s := []int{1, 0, -1}
-	for i := range p {
-		p[i] = 1 + rand.Intn(width-4)
-	}
-	counter := 240
-
-	for counter > 0 {
-		fmt.Printf("Footsteps: %d\n\n", counter)
-		for _, pos := range p {
-			line := []byte(strings.Repeat("*", width))
-			copy(line[pos:pos+3], "> <")
-			fmt.Println(string(line))
-			fmt.Println()
-		}
-
-		if p[0] == p[1] && p[1] == p[2] {
-			fmt.Println("\nYOU ARE FREE!!")
-			return
-		}
-
-		fmt.Print("Press X/C (top) or N/M (bottom), or Enter to skip: ")
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return
-		}
-		key := strings.ToUpper(strings.TrimSpace(line))
-		switch key {
-		case "X":
-			s[0] = -1
-		case "C":
-			s[0] = 1
-		case "N":
-			s[2] = -1
-		case "M":
-			s[2] = 1
-		}
-
-		if counter%25 == 0 {
-			p[1] += rand.Intn(21) - 10
-		}
-
-		for i := range p {
-			p[i] += s[i]
-			if p[i] < 1 {
-				p[i] = 1
-			}
-			if p[i] > width-4 {
-				p[i] = width - 4
-			}
-		}
-
-		counter--
-	}
-
-	fmt.Println("\nTOO LATE! The footsteps have stopped.")
-	fmt.Println("ARGHHHHHH!!!!")
-}
-```
-
-</details>
 
 ---
 
