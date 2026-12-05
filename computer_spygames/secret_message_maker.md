@@ -64,13 +64,14 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 CLS:PRINT:PRINT "SECRET MESSAGE MAKER"
-20 PRINT "==============="
+20 PRINT "=============="
 30 PRINT:PRINT "DO YOU WANT TO:"
 40 PRINT
-50 PRINT "  1. CODE A MESSAGE"
+50 PRINT "   1. CODE A MESSAGE"
 60 PRINT "OR 2. DECODE A MESSAGE"
 70 PRINT:PRINT
 80 PRINT "ENTER NUMBER":INPUT A
@@ -96,16 +97,15 @@ flowchart TD
 280 PRINT "THE DECODED MESSAGE IS:"
 290 PRINT M$
 300 RETURN
-310 LET N$="":FOR I=1 TO LEN(M$)
-320 LET Q$=MID$(M$,I,1):LET N=ASC(Q$)
-330 IF N=32 THEN GOTO 380
-340 LET N=N+X
-350 IF N>90 THEN LET N=N-26
-360 IF N<65 THEN LET N=N+26
-370 LET N$=N$+CHR$(N):GOTO 390
-380 LET N$=N$+CHR$(N)
-390 NEXT I
-395 LET M$=N$:RETURN
+310 LET N$=""
+320 FOR I=1 TO LEN(M$)
+330 LET Q$=MID$(M$,I,1):LET N=ASC(Q$)
+340 IF N=32 THEN GOTO 380
+350 LET N=N+X
+360 IF N>90 THEN LET N=N-26
+370 IF N<65 THEN LET N=N+26
+380 LET N$=N$+CHR$(N):NEXT I
+390 LET M$=N$:RETURN
 400 PRINT "WHAT IS THE MESSAGE TO BE ";C$
 410 INPUT M$:RETURN
 420 LET N$="":FOR I=LEN(M$) TO 1 STEP -1
@@ -122,6 +122,7 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
@@ -133,66 +134,85 @@ class SecretMessageMaker
 
     static void Main()
     {
+        Console.WriteLine("SECRET MESSAGE MAKER");
+        Console.WriteLine("==============");
+
         while (true)
         {
-            Console.WriteLine("SECRET MESSAGE MAKER");
-            Console.WriteLine("===============");
-            Console.WriteLine("\nDO YOU WANT TO:");
-            Console.WriteLine("  1. CODE A MESSAGE");
-            Console.WriteLine("OR 2. DECODE A MESSAGE");
-            Console.Write("\nENTER NUMBER: ");
-            string choice = Console.ReadLine()?.Trim();
-            if (choice == null) return;
+            Console.WriteLine("\nDO YOU WANT TO:\n");
+            Console.WriteLine("   1. CODE A MESSAGE");
+            Console.WriteLine("OR 2. DECODE A MESSAGE\n\n");
+            Console.Write("ENTER NUMBER? ");
+            string? choice = Console.ReadLine();
+            if (choice is null) return; // No more input: give up quietly
 
-            if (choice == "1") Code();
-            else if (choice == "2") Decode();
+            choice = choice.Trim();
+            if (choice == "1" && !Code()) return;
+            if (choice == "2" && !Decode()) return;
+            // Any other answer: show the menu again, like the original
         }
     }
 
-    static void Code()
+    // Returns false when there is no more input
+    static bool Code()
     {
-        Console.Write("What is the message to be CODED? ");
-        string m = Console.ReadLine();
-        if (m == null) return;
+        string? m = AskForMessage("CODED");
+        if (m is null) return false;
 
-        int x = rnd.Next(1, 26);
-        m = "F" + m;
+        int x = rnd.Next(1, 26);       // The secret shift, 1-25
+        m = "F" + m;                   // A dummy letter, thrown away when decoding
         m = Shift(m, x);
         m = Reverse(m);
-        m = (char)(x + 64) + m;
+        m = (char)(x + 64) + m;        // The key letter: A=1, B=2 ...
         if (m.Length % 2 == 0) m = SwapPairs(m);
 
         Console.WriteLine("THE CODED MESSAGE IS:");
         Console.WriteLine(m);
+        return true;
     }
 
-    static void Decode()
+    // Returns false when there is no more input
+    static bool Decode()
     {
-        Console.Write("What is the message to be DECODED? ");
-        string m = Console.ReadLine();
-        if (m == null) return;
+        string? m = AskForMessage("DECODED");
+        if (m is null) return false;
 
-        if (m.Length % 2 == 0) m = SwapPairs(m);
-        char k = m[0];
-        m = m.Substring(1);
-        int x = -(k - 64);
-        m = Reverse(m);
-        m = Shift(m, x);
-        m = m.Substring(1);
+        string result = "";
+        if (m.Length >= 2) // Shorter than key + dummy letter: nothing to decode
+        {
+            if (m.Length % 2 == 0) m = SwapPairs(m);
+            int x = m[0] - 64;
+            m = m.Substring(1);
+            m = Reverse(m);
+            m = Shift(m, -x);
+            result = m.Substring(1);
+        }
 
         Console.WriteLine("THE DECODED MESSAGE IS:");
-        Console.WriteLine(m);
+        Console.WriteLine(result);
+        return true;
     }
 
+    static string? AskForMessage(string what)
+    {
+        Console.Write($"WHAT IS THE MESSAGE TO BE {what}? ");
+        string? line = Console.ReadLine();
+        return line?.ToUpperInvariant(); // The cipher only works on capital letters
+    }
+
+    // Moves every character except spaces x steps along the alphabet, wrapping Z to A
     static string Shift(string m, int x)
     {
         var sb = new StringBuilder();
         foreach (char ch in m)
         {
-            if (ch == ' ') { sb.Append(ch); continue; }
-            int n = ch + x;
-            if (n > 90) n -= 26;
-            if (n < 65) n += 26;
+            int n = ch;
+            if (n != 32)
+            {
+                n += x;
+                if (n > 90) n -= 26;
+                if (n < 65) n += 26;
+            }
             sb.Append((char)n);
         }
         return sb.ToString();
@@ -221,27 +241,230 @@ class SecretMessageMaker
 </details>
 
 <details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same machine, rebuilt with one class per file. `TextTwists` holds the three tricks (shift, reverse, swap pairs), `Cipher` puts them together in the right order, and `ShiftKey` is the secret shift that travels with the message as its first letter. `MessageMaker` is just the menu. Because `Cipher` never touches the keyboard or the random numbers, you can test it on its own. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to get the same secret shifts again.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to get the same secret shifts again: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var maker = new MessageMaker(new Cipher(), new KeyPicker(random), new ConsoleInput());
+maker.Run();
+```
+
+#### MessageMaker.cs
+
+```csharp
+// The menu: code a message, decode a message, and round again.
+public class MessageMaker(Cipher cipher, KeyPicker keys, IPlayerInput input)
+{
+    public void Run()
+    {
+        Console.WriteLine("SECRET MESSAGE MAKER");
+        Console.WriteLine("==============");
+
+        while (true)
+        {
+            Console.WriteLine("\nDO YOU WANT TO:\n");
+            Console.WriteLine("   1. CODE A MESSAGE");
+            Console.WriteLine("OR 2. DECODE A MESSAGE\n\n");
+
+            string? choice = input.AskForLine("ENTER NUMBER?");
+            if (choice is null) return; // No more input: give up quietly
+
+            bool keepGoing = choice.Trim() switch
+            {
+                "1" => CodeOne(),
+                "2" => DecodeOne(),
+                _ => true, // Any other answer: show the menu again, like the original
+            };
+            if (!keepGoing) return;
+        }
+    }
+
+    private bool CodeOne()
+    {
+        string? message = input.AskForLine("WHAT IS THE MESSAGE TO BE CODED?");
+        if (message is null) return false;
+
+        Console.WriteLine("THE CODED MESSAGE IS:");
+        Console.WriteLine(cipher.Code(message, keys.Pick()));
+        return true;
+    }
+
+    private bool DecodeOne()
+    {
+        string? message = input.AskForLine("WHAT IS THE MESSAGE TO BE DECODED?");
+        if (message is null) return false;
+
+        Console.WriteLine("THE DECODED MESSAGE IS:");
+        Console.WriteLine(cipher.Decode(message));
+        return true;
+    }
+}
+```
+
+#### Cipher.cs
+
+```csharp
+// The Usborne cipher: a dummy letter, a Caesar shift, a reversal, a key letter
+// in front, and swapped letter pairs when the length is even.
+public class Cipher
+{
+    private const char DummyLetter = 'F';
+
+    public string Code(string message, ShiftKey key)
+    {
+        string text = DummyLetter + message.ToUpperInvariant(); // Only capital letters survive the shift
+        text = TextTwists.Shift(text, key.Steps);
+        text = TextTwists.Reverse(text);
+        text = key.Letter + text;
+        if (text.Length % 2 == 0) text = TextTwists.SwapPairs(text);
+        return text;
+    }
+
+    public string Decode(string coded)
+    {
+        string text = coded.ToUpperInvariant();
+        if (text.Length < 2) return ""; // Shorter than key + dummy letter: nothing to decode
+
+        if (text.Length % 2 == 0) text = TextTwists.SwapPairs(text);
+        ShiftKey key = ShiftKey.FromLetter(text[0]);
+        text = TextTwists.Reverse(text.Substring(1));
+        text = TextTwists.Shift(text, -key.Steps);
+        return text.Substring(1); // Drop the dummy letter
+    }
+}
+```
+
+#### TextTwists.cs
+
+```csharp
+using System.Text;
+
+// The three tricks the cipher is built from. Each one can be undone.
+public static class TextTwists
+{
+    // Moves every character except spaces along the alphabet, wrapping Z to A
+    public static string Shift(string text, int steps)
+    {
+        var sb = new StringBuilder();
+        foreach (char ch in text)
+        {
+            int n = ch;
+            if (n != ' ')
+            {
+                n += steps;
+                if (n > 'Z') n -= 26;
+                if (n < 'A') n += 26;
+            }
+            sb.Append((char)n);
+        }
+        return sb.ToString();
+    }
+
+    public static string Reverse(string text)
+    {
+        char[] chars = text.ToCharArray();
+        Array.Reverse(chars);
+        return new string(chars);
+    }
+
+    // AB CD EF becomes BA DC FE. Doing it twice gives back the original.
+    public static string SwapPairs(string text)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < text.Length - 1; i += 2)
+        {
+            sb.Append(text[i + 1]);
+            sb.Append(text[i]);
+        }
+        return sb.ToString();
+    }
+}
+```
+
+#### ShiftKey.cs
+
+```csharp
+// How far each letter moves, 1 to 25. It travels with the message as a letter: A=1, B=2 ...
+public record ShiftKey(int Steps)
+{
+    public char Letter => (char)('A' - 1 + Steps);
+
+    public static ShiftKey FromLetter(char letter) => new(letter - ('A' - 1));
+}
+```
+
+#### KeyPicker.cs
+
+```csharp
+// Picks a new secret shift for every message.
+public class KeyPicker(Random random)
+{
+    public ShiftKey Pick() => new(random.Next(1, 26));
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The maker only needs "give me a line". Where it comes from
+// (keyboard, test, a double agent) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    string? AskForLine(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public string? AskForLine(string question)
+    {
+        Console.Write($"{question} ");
+        return Console.ReadLine();
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
 
+
 def shift(m, x):
+    """Moves every character except spaces x steps along the alphabet, wrapping Z to A."""
     result = []
     for ch in m:
-        if ch == " ":
-            result.append(ch)
-            continue
-        n = ord(ch) + x
-        if n > 90:
-            n -= 26
-        if n < 65:
-            n += 26
+        n = ord(ch)
+        if n != 32:
+            n += x
+            if n > 90:
+                n -= 26
+            if n < 65:
+                n += 26
         result.append(chr(n))
     return "".join(result)
 
+
 def reverse(m):
     return m[::-1]
+
 
 def swap_pairs(m):
     result = []
@@ -250,53 +473,67 @@ def swap_pairs(m):
         result.append(m[i])
     return "".join(result)
 
+
+def ask_for_message(what):
+    # The cipher only works on capital letters
+    return input(f"WHAT IS THE MESSAGE TO BE {what}? ").upper()
+
+
 def code():
-    m = input("What is the message to be CODED? ")
-    x = random.randint(1, 25)
-    m = "F" + m
+    m = ask_for_message("CODED")
+    x = random.randint(1, 25)   # The secret shift
+    m = "F" + m                 # A dummy letter, thrown away when decoding
     m = shift(m, x)
     m = reverse(m)
-    m = chr(x + 64) + m
+    m = chr(x + 64) + m         # The key letter: A=1, B=2 ...
     if len(m) % 2 == 0:
         m = swap_pairs(m)
     print("THE CODED MESSAGE IS:")
     print(m)
 
+
 def decode():
-    m = input("What is the message to be DECODED? ")
-    if len(m) % 2 == 0:
-        m = swap_pairs(m)
-    k = m[0]
-    m = m[1:]
-    x = -(ord(k) - 64)
-    m = reverse(m)
-    m = shift(m, x)
-    m = m[1:]
+    m = ask_for_message("DECODED")
+    result = ""
+    if len(m) >= 2:  # Shorter than key + dummy letter: nothing to decode
+        if len(m) % 2 == 0:
+            m = swap_pairs(m)
+        x = ord(m[0]) - 64
+        m = m[1:]
+        m = reverse(m)
+        m = shift(m, -x)
+        result = m[1:]
     print("THE DECODED MESSAGE IS:")
-    print(m)
+    print(result)
+
 
 def secret_message_maker():
+    print("SECRET MESSAGE MAKER")
+    print("==============")
     while True:
-        print("SECRET MESSAGE MAKER")
-        print("===============")
-        print("\nDO YOU WANT TO:")
-        print("  1. CODE A MESSAGE")
-        print("OR 2. DECODE A MESSAGE")
-        choice = input("\nENTER NUMBER: ").strip()
-
+        print("\nDO YOU WANT TO:\n")
+        print("   1. CODE A MESSAGE")
+        print("OR 2. DECODE A MESSAGE\n\n")
+        choice = input("ENTER NUMBER? ").strip()
         if choice == "1":
             code()
         elif choice == "2":
             decode()
+        # Any other answer: show the menu again, like the original
+
 
 if __name__ == "__main__":
-    secret_message_maker()
+    try:
+        secret_message_maker()
+    except EOFError:
+        pass  # No more input: give up quietly
 ```
 
 </details>
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
@@ -307,61 +544,76 @@ public class SecretMessageMaker {
     static Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) {
+        System.out.println("SECRET MESSAGE MAKER");
+        System.out.println("==============");
+
         while (true) {
-            System.out.println("SECRET MESSAGE MAKER");
-            System.out.println("===============");
-            System.out.println("\nDO YOU WANT TO:");
-            System.out.println("  1. CODE A MESSAGE");
-            System.out.println("OR 2. DECODE A MESSAGE");
-            System.out.print("\nENTER NUMBER: ");
-            if (!scanner.hasNextLine()) return;
+            System.out.println("\nDO YOU WANT TO:\n");
+            System.out.println("   1. CODE A MESSAGE");
+            System.out.println("OR 2. DECODE A MESSAGE\n\n");
+            System.out.print("ENTER NUMBER? ");
+            if (!scanner.hasNextLine()) return; // No more input: give up quietly
             String choice = scanner.nextLine().trim();
 
-            if (choice.equals("1")) code();
-            else if (choice.equals("2")) decode();
+            if (choice.equals("1") && !code()) return;
+            if (choice.equals("2") && !decode()) return;
+            // Any other answer: show the menu again, like the original
         }
     }
 
-    static void code() {
-        System.out.print("What is the message to be CODED? ");
-        if (!scanner.hasNextLine()) return;
-        String m = scanner.nextLine();
+    // Returns false when there is no more input
+    static boolean code() {
+        String m = askForMessage("CODED");
+        if (m == null) return false;
 
-        int x = rnd.nextInt(25) + 1;
-        m = "F" + m;
+        int x = rnd.nextInt(25) + 1;   // The secret shift, 1-25
+        m = "F" + m;                   // A dummy letter, thrown away when decoding
         m = shift(m, x);
         m = reverse(m);
-        m = (char) (x + 64) + m;
+        m = (char) (x + 64) + m;       // The key letter: A=1, B=2 ...
         if (m.length() % 2 == 0) m = swapPairs(m);
 
         System.out.println("THE CODED MESSAGE IS:");
         System.out.println(m);
+        return true;
     }
 
-    static void decode() {
-        System.out.print("What is the message to be DECODED? ");
-        if (!scanner.hasNextLine()) return;
-        String m = scanner.nextLine();
+    // Returns false when there is no more input
+    static boolean decode() {
+        String m = askForMessage("DECODED");
+        if (m == null) return false;
 
-        if (m.length() % 2 == 0) m = swapPairs(m);
-        char k = m.charAt(0);
-        m = m.substring(1);
-        int x = -(k - 64);
-        m = reverse(m);
-        m = shift(m, x);
-        m = m.substring(1);
+        String result = "";
+        if (m.length() >= 2) { // Shorter than key + dummy letter: nothing to decode
+            if (m.length() % 2 == 0) m = swapPairs(m);
+            int x = m.charAt(0) - 64;
+            m = m.substring(1);
+            m = reverse(m);
+            m = shift(m, -x);
+            result = m.substring(1);
+        }
 
         System.out.println("THE DECODED MESSAGE IS:");
-        System.out.println(m);
+        System.out.println(result);
+        return true;
     }
 
+    static String askForMessage(String what) {
+        System.out.print("WHAT IS THE MESSAGE TO BE " + what + "? ");
+        if (!scanner.hasNextLine()) return null;
+        return scanner.nextLine().toUpperCase(); // The cipher only works on capital letters
+    }
+
+    // Moves every character except spaces x steps along the alphabet, wrapping Z to A
     static String shift(String m, int x) {
         StringBuilder sb = new StringBuilder();
         for (char ch : m.toCharArray()) {
-            if (ch == ' ') { sb.append(ch); continue; }
-            int n = ch + x;
-            if (n > 90) n -= 26;
-            if (n < 65) n += 26;
+            int n = ch;
+            if (n != 32) {
+                n += x;
+                if (n > 90) n -= 26;
+                if (n < 65) n += 26;
+            }
             sb.append((char) n);
         }
         return sb.toString();
@@ -385,31 +637,250 @@ public class SecretMessageMaker {
 </details>
 
 <details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to get the same secret shifts again.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to get the same secret shifts again: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        MessageMaker maker = new MessageMaker(new Cipher(), new KeyPicker(random), new ConsoleInput());
+        maker.run();
+    }
+}
+```
+
+#### MessageMaker.java
+
+```java
+import java.util.Optional;
+
+// The menu: code a message, decode a message, and round again.
+public class MessageMaker {
+    private final Cipher cipher;
+    private final KeyPicker keys;
+    private final PlayerInput input;
+
+    public MessageMaker(Cipher cipher, KeyPicker keys, PlayerInput input) {
+        this.cipher = cipher;
+        this.keys = keys;
+        this.input = input;
+    }
+
+    public void run() {
+        System.out.println("SECRET MESSAGE MAKER");
+        System.out.println("==============");
+
+        while (true) {
+            System.out.println("\nDO YOU WANT TO:\n");
+            System.out.println("   1. CODE A MESSAGE");
+            System.out.println("OR 2. DECODE A MESSAGE\n\n");
+
+            Optional<String> choice = input.askForLine("ENTER NUMBER?");
+            if (choice.isEmpty()) return; // No more input: give up quietly
+
+            boolean keepGoing = switch (choice.get().trim()) {
+                case "1" -> codeOne();
+                case "2" -> decodeOne();
+                default -> true; // Any other answer: show the menu again, like the original
+            };
+            if (!keepGoing) return;
+        }
+    }
+
+    private boolean codeOne() {
+        Optional<String> message = input.askForLine("WHAT IS THE MESSAGE TO BE CODED?");
+        if (message.isEmpty()) return false;
+
+        System.out.println("THE CODED MESSAGE IS:");
+        System.out.println(cipher.code(message.get(), keys.pick()));
+        return true;
+    }
+
+    private boolean decodeOne() {
+        Optional<String> message = input.askForLine("WHAT IS THE MESSAGE TO BE DECODED?");
+        if (message.isEmpty()) return false;
+
+        System.out.println("THE DECODED MESSAGE IS:");
+        System.out.println(cipher.decode(message.get()));
+        return true;
+    }
+}
+```
+
+#### Cipher.java
+
+```java
+// The Usborne cipher: a dummy letter, a Caesar shift, a reversal, a key letter
+// in front, and swapped letter pairs when the length is even.
+public class Cipher {
+    private static final char DUMMY_LETTER = 'F';
+
+    public String code(String message, ShiftKey key) {
+        String text = DUMMY_LETTER + message.toUpperCase(); // Only capital letters survive the shift
+        text = TextTwists.shift(text, key.steps());
+        text = TextTwists.reverse(text);
+        text = key.letter() + text;
+        if (text.length() % 2 == 0) text = TextTwists.swapPairs(text);
+        return text;
+    }
+
+    public String decode(String coded) {
+        String text = coded.toUpperCase();
+        if (text.length() < 2) return ""; // Shorter than key + dummy letter: nothing to decode
+
+        if (text.length() % 2 == 0) text = TextTwists.swapPairs(text);
+        ShiftKey key = ShiftKey.fromLetter(text.charAt(0));
+        text = TextTwists.reverse(text.substring(1));
+        text = TextTwists.shift(text, -key.steps());
+        return text.substring(1); // Drop the dummy letter
+    }
+}
+```
+
+#### TextTwists.java
+
+```java
+// The three tricks the cipher is built from. Each one can be undone.
+public final class TextTwists {
+    private TextTwists() { }
+
+    // Moves every character except spaces along the alphabet, wrapping Z to A
+    public static String shift(String text, int steps) {
+        StringBuilder sb = new StringBuilder();
+        for (char ch : text.toCharArray()) {
+            int n = ch;
+            if (n != ' ') {
+                n += steps;
+                if (n > 'Z') n -= 26;
+                if (n < 'A') n += 26;
+            }
+            sb.append((char) n);
+        }
+        return sb.toString();
+    }
+
+    public static String reverse(String text) {
+        return new StringBuilder(text).reverse().toString();
+    }
+
+    // AB CD EF becomes BA DC FE. Doing it twice gives back the original.
+    public static String swapPairs(String text) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length() - 1; i += 2) {
+            sb.append(text.charAt(i + 1));
+            sb.append(text.charAt(i));
+        }
+        return sb.toString();
+    }
+}
+```
+
+#### ShiftKey.java
+
+```java
+// How far each letter moves, 1 to 25. It travels with the message as a letter: A=1, B=2 ...
+public record ShiftKey(int steps) {
+    public char letter() {
+        return (char) ('A' - 1 + steps);
+    }
+
+    public static ShiftKey fromLetter(char letter) {
+        return new ShiftKey(letter - ('A' - 1));
+    }
+}
+```
+
+#### KeyPicker.java
+
+```java
+import java.util.Random;
+
+// Picks a new secret shift for every message.
+public class KeyPicker {
+    private final Random random;
+
+    public KeyPicker(Random random) {
+        this.random = random;
+    }
+
+    public ShiftKey pick() {
+        return new ShiftKey(random.nextInt(1, 26));
+    }
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The maker only needs "give me a line". Where it comes from
+// (keyboard, test, a double agent) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<String> askForLine(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<String> askForLine(String question) {
+        System.out.print(question + " ");
+        if (!scanner.hasNextLine()) return Optional.empty();
+        return Optional.of(scanner.nextLine());
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
 #include <cstdlib>
 #include <ctime>
+#include <cctype>
 #include <algorithm>
 
+// Moves every character except spaces x steps along the alphabet, wrapping Z to A
 std::string shiftMsg(const std::string& m, int x) {
     std::string result;
     for (char ch : m) {
-        if (ch == ' ') { result += ch; continue; }
-        int n = ch + x;
-        if (n > 90) n -= 26;
-        if (n < 65) n += 26;
-        result += (char)n;
+        int n = static_cast<unsigned char>(ch);
+        if (n != 32) {
+            n += x;
+            if (n > 90) n -= 26;
+            if (n < 65) n += 26;
+        }
+        result += static_cast<char>(n);
     }
     return result;
 }
 
-std::string reverseMsg(const std::string& m) {
-    std::string r = m;
-    std::reverse(r.begin(), r.end());
-    return r;
+std::string reverseMsg(std::string m) {
+    std::reverse(m.begin(), m.end());
+    return m;
 }
 
 std::string swapPairs(const std::string& m) {
@@ -421,54 +892,69 @@ std::string swapPairs(const std::string& m) {
     return result;
 }
 
-void codeMessage() {
-    std::cout << "What is the message to be CODED? ";
-    std::string m;
-    if (!std::getline(std::cin, m)) return;
+// Returns false when there is no more input
+bool askForMessage(const std::string& what, std::string& m) {
+    std::cout << "WHAT IS THE MESSAGE TO BE " << what << "? ";
+    if (!std::getline(std::cin, m)) return false;
+    // The cipher only works on capital letters
+    for (char& c : m) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return true;
+}
 
-    int x = rand() % 25 + 1;
-    m = "F" + m;
+bool codeMessage() {
+    std::string m;
+    if (!askForMessage("CODED", m)) return false;
+
+    int x = rand() % 25 + 1;             // The secret shift, 1-25
+    m = "F" + m;                         // A dummy letter, thrown away when decoding
     m = shiftMsg(m, x);
     m = reverseMsg(m);
-    m = std::string(1, (char)(x + 64)) + m;
+    m = std::string(1, static_cast<char>(x + 64)) + m; // The key letter: A=1, B=2 ...
     if (m.length() % 2 == 0) m = swapPairs(m);
 
     std::cout << "THE CODED MESSAGE IS:" << std::endl;
     std::cout << m << std::endl;
+    return true;
 }
 
-void decodeMessage() {
-    std::cout << "What is the message to be DECODED? ";
+bool decodeMessage() {
     std::string m;
-    if (!std::getline(std::cin, m)) return;
+    if (!askForMessage("DECODED", m)) return false;
 
-    if (m.length() % 2 == 0) m = swapPairs(m);
-    char k = m[0];
-    m = m.substr(1);
-    int x = -((int)k - 64);
-    m = reverseMsg(m);
-    m = shiftMsg(m, x);
-    m = m.substr(1);
+    std::string result;
+    if (m.length() >= 2) { // Shorter than key + dummy letter: nothing to decode
+        if (m.length() % 2 == 0) m = swapPairs(m);
+        int x = static_cast<unsigned char>(m[0]) - 64;
+        m = m.substr(1);
+        m = reverseMsg(m);
+        m = shiftMsg(m, -x);
+        result = m.substr(1);
+    }
 
     std::cout << "THE DECODED MESSAGE IS:" << std::endl;
-    std::cout << m << std::endl;
+    std::cout << result << std::endl;
+    return true;
 }
 
 int main() {
-    srand(time(0));
+    srand(static_cast<unsigned>(time(0)));
+
+    std::cout << "SECRET MESSAGE MAKER" << std::endl;
+    std::cout << "==============" << std::endl;
 
     while (true) {
-        std::cout << "SECRET MESSAGE MAKER" << std::endl;
-        std::cout << "===============" << std::endl;
-        std::cout << "\nDO YOU WANT TO:" << std::endl;
-        std::cout << "  1. CODE A MESSAGE" << std::endl;
-        std::cout << "OR 2. DECODE A MESSAGE" << std::endl;
-        std::cout << "\nENTER NUMBER: ";
+        std::cout << "\nDO YOU WANT TO:\n" << std::endl;
+        std::cout << "   1. CODE A MESSAGE" << std::endl;
+        std::cout << "OR 2. DECODE A MESSAGE\n\n" << std::endl;
+        std::cout << "ENTER NUMBER? ";
         std::string choice;
-        if (!std::getline(std::cin, choice)) return 0;
+        if (!std::getline(std::cin, choice)) return 0; // No more input: give up quietly
 
-        if (choice == "1") codeMessage();
-        else if (choice == "2") decodeMessage();
+        choice.erase(0, choice.find_first_not_of(" \t\r"));
+        choice.erase(choice.find_last_not_of(" \t\r") + 1);
+        if (choice == "1" && !codeMessage()) return 0;
+        if (choice == "2" && !decodeMessage()) return 0;
+        // Any other answer: show the menu again, like the original
     }
 }
 ```
@@ -478,6 +964,10 @@ int main() {
 ## Explanation
 
 Your message gets a dummy letter tacked on the front, every letter is shifted along the alphabet by a random amount, the whole thing is reversed, and a key letter recording the shift is prepended — with one more twist for even-length results: adjacent letter pairs get swapped. Send the coded text to a friend running the same program, and choosing "Decode" walks all of those steps back in reverse to recover your original words.
+
+The cipher only works on capital letters and spaces, just like on the original computers. The modern versions turn your message into capitals before coding it. Digits and punctuation are shifted too, but they don't come back the same when decoded, so leave them out.
+
+You can check that your program works with the coded messages in the book's speech bubbles. `DYDQ GMCNT QFRATQ ENS NTJ NNEK` decodes to `LOOK OUT FOR BUGS ROUND HERE`.
 
 ## Challenges
 
