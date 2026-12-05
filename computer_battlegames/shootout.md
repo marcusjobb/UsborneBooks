@@ -56,14 +56,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Shootout, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames08.png)  
-![Shootout, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames09.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -230,49 +222,6 @@ public class Shootout {
 
         System.out.println("You shoot first. You win!");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	fmt.Println("COWBOY SHOOTOUT")
-	fmt.Println("YOU ARE BACK TO BACK")
-	fmt.Println("TAKE 10 PACES...")
-
-	for i := 1; i <= 10; i++ {
-		fmt.Printf("%d  ", i)
-		time.Sleep(500 * time.Millisecond)
-	}
-
-	time.Sleep(time.Duration(rand.Intn(2000)+1000) * time.Millisecond) // Random pause
-
-	fmt.Println("\nHE DRAWS....")
-	start := time.Now()
-
-	var input string
-	fmt.Scanln(&input)
-	elapsed := time.Since(start)
-
-	if elapsed.Seconds() > 2 {
-		fmt.Println("You are too slow. You lose.")
-		return
-	}
-
-	fmt.Println("You shoot first. You win!")
 }
 ```
 
