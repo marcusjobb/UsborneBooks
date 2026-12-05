@@ -62,14 +62,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Skulls of the Pyramid, sida 1 — Usborne Weird Computer Games](./img/weird-computer-games_page-0005.jpg)  
-![Skulls of the Pyramid, sida 2 — Usborne Weird Computer Games](./img/weird-computer-games_page-0006.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -307,69 +299,6 @@ public class SkullsOfThePyramid {
         } else {
             System.out.println("Your adventure ends in the dark halls of the pyramid.");
         }
-    }
-}
-```
-
-</details>
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "bufio"
-    "fmt"
-    "math/rand"
-    "os"
-    "strconv"
-    "strings"
-    "time"
-)
-
-const (
-    chambers      = 6
-    minimumSkulls = 3
-)
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    reader := bufio.NewReader(os.Stdin)
-
-    health := 100
-    skulls := 0
-
-    for chamber := 1; chamber <= chambers && health > 0; chamber++ {
-        fmt.Printf("\nChamber %d\n", chamber)
-        fmt.Printf("Health: %d | Skulls: %d\n", health, skulls)
-        fmt.Print("Choose a door (1-3): ")
-
-        line, _ := reader.ReadString('\n')
-        choice, err := strconv.Atoi(strings.TrimSpace(line))
-        if err != nil || choice < 1 || choice > 3 {
-            fmt.Println("Only doors 1, 2, or 3 exist.")
-            chamber--
-            continue
-        }
-
-        treasureDoor := rand.Intn(3) + 1
-        if choice == treasureDoor {
-            skulls++
-            fmt.Println("A golden skull drops into your hands!")
-        } else {
-            damage := rand.Intn(21) + 10
-            health -= damage
-            fmt.Printf("A trap springs! You lose %d health.\n", damage)
-        }
-    }
-
-    if health > 0 && skulls >= minimumSkulls {
-        fmt.Printf("You escape carrying %d skulls!\n", skulls)
-    } else if health > 0 {
-        fmt.Println("The pyramid seals behind you—you needed more skulls.")
-    } else {
-        fmt.Println("You collapse among the dunes—the curse claims another victim.")
     }
 }
 ```
