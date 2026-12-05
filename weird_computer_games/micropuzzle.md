@@ -6,706 +6,3658 @@
 
 ## Story
 
-What’s happened? Where are you? Everything seems fairly normal — except you feel a bit sick. Better look around and figure out what’s going on. (Hint: talk to your computer in **two-word sentences**.)
+What's happened? Where are you? Everything appears fairly normal, though you do feel a bit sick. Better take a look round and see if you can find out what's going on. (Hint: try talking to your computer in **two-word sentences**.)
 
-This miniature adventure challenges you to experiment with short commands, solve small riddles, and escape before the micropuzzle resets.
+This is a mini-adventure game. If you have never played an adventure before, the object is to escape. You wake up in a yellow front room with 100 moves before the Maximiser self-destructs, and every command you type costs one of them.
 
 ## Pseudocode
 
 ```plaintext
-Load vocabulary (verbs and nouns) and map data
-Set starting room and game flags
+LOAD the rooms, their exits, the verbs, the nouns and where each object starts
+SET room to the yellow front room, time to 100 and bonus to 8
 LOOP
-    Display room description and visible objects
-    Prompt for two-word command
-    Parse verb and noun
-    IF verb or noun unknown THEN show error and continue
-    Handle verbs:
-        GO <direction> -> move between rooms if exit exists
-        TAKE <object> -> add to inventory if object present
-        DROP <object> -> remove from inventory and place in room
-        USE <object> -> perform scripted actions (unlock door, disarm cat, etc.)
-        LOOK -> repeat description
-    Update flags (cat tamed, door unlocked, countdown)
-    Check win/lose conditions
-END LOOP when escape achieved or timer expires
+    DISPLAY the room, the objects in it, the exits and the last message
+    ASK "WHAT WILL YOU DO NOW"
+    SPLIT the answer into a verb and a noun
+    IF the verb or the noun is not understood THEN prepare a complaint
+    SUBTRACT 1 from time
+    PERFORM the verb:
+        GO, N, S, W, E, U, D -> move if the room has an exit that way
+        GET, TAKE, PUT, LEAVE -> move objects between room and pockets
+        OPEN, EXAMINE, READ -> look closer, open the bottle or the box
+        TIE, CLIMB, POINT, EAT, UNLOCK, TYPE, PRESS -> use the things you found
+        I, SCORE -> list what you carry or show your score
+END LOOP when the Maximiser works or time is up
+DISPLAY the last message and GAME OVER
+IF time is left THEN DISPLAY the score
 ```
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Start] --> B[Load rooms, objects, verbs]
-    B --> C[Set current room, inventory]
-    C --> D[Describe room]
-    D --> E[Get two-word command]
-    E --> F{Command valid?}
-    F -->|No| D
-    F -->|Yes| G[Execute action]
-    G --> H{Victory?}
-    H -->|Yes| I[Print success, end]
-    H -->|No| J{Failure?}
-    J -->|Yes| K[Print failure, end]
-    J -->|No| D
+    A[Start] --> B[Load rooms, exits, verbs, nouns and objects]
+    B --> C[Wake up in the yellow front room with 100 moves]
+    C --> D[Show room, objects, exits and message]
+    D --> E[Ask what to do]
+    E --> F[Split into verb and noun]
+    F --> G[Use up one move]
+    G --> H[Perform the verb]
+    H --> I{Maximiser works?}
+    I -->|Yes| J[Show message, GAME OVER and score]
+    I -->|No| K{Moves left?}
+    K -->|Yes| D
+    K -->|No| L[Out of time, GAME OVER]
 ```
 
 ## Code
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 GOSUB 1570
-20 RESTORE:FOR I=1 TO R:READ D$(I):NEXT I
+20 RESTORE:FOR I=1 TO R:READ D$:NEXT I
 30 CLS:PRINT "MICRO PUZZLE"
-40 PRINT "==============="
-50 PRINT "YOU ARE ";D$(R)
+40 PRINT "============"
+50 PRINT "YOU ARE ";D$
 60 IF R=20 AND F(9)=0 THEN PRINT "YOU ARE CONFRONTED BY A LARGE CAT"
-70 FOR I=1 TO 6
+70 FOR I=1 TO G
 80 IF L(I)=R AND F(I)=0 THEN PRINT "THERE IS A ";O$(I);" HERE."
 90 NEXT I
 100 PRINT:PRINT "YOU CAN GO ";
 110 FOR I=1 TO LEN(R$(R))
-120 PRINT MID$(R$(R),I,1);
+120 PRINT MID$(R$(R),I,1);",";
 130 NEXT I
-140 PRINT:PRINT "-------------------"
+140 PRINT:PRINT "------------------"
 150 PRINT M$:LET M$="WHAT?"
-160 IF F(16)=1 THEN PRINT "SELF DESTRUCT COUNTDOWN AT ";L
-170 PRINT "WHAT WILL YOU DO NOW";:INPUT Q$
-180 LET V$="":LET W$="":LET D8=0:LET L1=LEN(Q$)
-190 FOR I=1 TO L1
+160 IF F(16)=1 THEN PRINT "SELF DESTRUCT COUNTDOWN AT :";L
+170 PRINT "WHAT WILL YOU DO NOW":INPUT Q$
+180 LET V$="":LET W$="":LET VB=0:LET OB=0:LET LI=LEN(Q$)
+190 FOR I=1 TO LI
 200 IF MID$(Q$,I,1)=" " AND V$="" THEN LET V$=LEFT$(Q$,I-1)
-210 IF MID$(Q$,I+1,1)<>" " AND V$<>"" THEN LET W$=RIGHT$(Q$,L1-I):LET I=L1
+210 IF MID$(Q$,I+1,1)<>" " AND V$<>"" THEN LET W$=RIGHT$(Q$,LI-I):LET I=LI
 220 NEXT I
-230 IF W$="" THEN LET W$=Q$
+230 IF W$="" THEN LET V$=Q$
 240 FOR I=1 TO V
 250 IF V$=H$(I) THEN LET VB=I
 260 NEXT I
 270 GOSUB 440
-280 IF VB=0 THEN LET VB=VB+1
-290 IF V$="" AND OB=0 THEN LET M$="THAT IS SILLY"
+280 IF VB=0 THEN LET VB=V+1
+290 IF W$>"" AND OB=0 THEN LET M$="THAT IS SILLY"
 300 IF W$="" THEN LET M$="I NEED TWO WORDS"
-310 IF VB<>0 AND OB<>0 THEN LET M$="YOU CAN'T "+Q$
-320 IF VB<>0 AND OB=0 THEN LET M$="YOU DO NOT MAKE SENSE"
-330 IF VB<>0 AND OB<>0 AND OB>G THEN LET M$="YOU DO NOT HAVE "+W$
+310 IF VB>V AND OB>0 THEN LET M$="YOU CAN'T "+Q$
+320 IF VB>V AND OB=0 THEN LET M$="YOU DO NOT MAKE SENSE"
+330 IF VB<V AND OB>0 AND OB<=G THEN LET M$="YOU DO NOT HAVE "+W$
 340 LET L=L-1
-350 IF L=0 THEN GOTO 600
-360 ON VB GOTO 370,410,470,520,550,580
-370 GOSUB 650:RETURN
-410 GOSUB 710:RETURN
-470 GOSUB 870:RETURN
-520 GOSUB 1030:RETURN
-550 GOSUB 1140:RETURN
-580 GOSUB 1280:RETURN
-600 PRINT:PRINT "THE PUZZLE RESETS";:STOP
-650 IF OB<>0 THEN LET M$="YOU ARE ALREADY CARRYING IT":RETURN
-660 IF F(OB)<>0 THEN LET M$="YOU CAN'T TAKE IT":RETURN
-670 FOR I=1 TO 6
-680 IF L(I)=R AND I=OB THEN LET F(I)=1:LET M$="TAKEN":RETURN
-690 NEXT I
-700 LET M$="IT ISN'T HERE":RETURN
-710 IF F(OB)=0 THEN LET M$="YOU AREN'T CARRYING IT":RETURN
-720 FOR I=1 TO 6
-730 IF I=OB THEN LET F(I)=0:LET L(I)=R:LET M$="DROPPED":RETURN
-740 NEXT I
-750 LET M$="YOU CAN'T DROP THAT":RETURN
-870 IF OB<>0 THEN LET M$="YOU CAN'T":RETURN
-880 LET A=ASC(W$)
-890 FOR I=1 TO LEN(R$(R))
-900 IF ASC(MID$(R$(R),I,1))=A THEN LET R=V(I):LET M$="OK":RETURN
-910 NEXT I
-920 LET M$="YOU CAN'T GO THAT WAY":RETURN
-1030 IF OB<>4 THEN LET M$="YOU CAN'T":RETURN
-1040 IF R<>7 THEN LET M$="NOTHING HAPPENS":RETURN
-1050 IF F(9)=1 THEN LET M$="THE CAT PURRS":RETURN
-1060 LET M$="THE CAT IS NOW FRIENDLY":LET F(9)=1:RETURN
-1140 IF OB<>5 THEN LET M$="YOU CAN'T":RETURN
-1150 IF R<>8 THEN LET M$="NOTHING HAPPENS":RETURN
-1160 LET M$="THE DOOR UNLOCKS":LET F(10)=1:RETURN
-1280 IF OB<>6 THEN LET M$="YOU CAN'T":RETURN
-1290 IF F(10)=0 THEN LET M$="THE DOOR IS LOCKED":RETURN
-1300 LET M$="THE DOOR OPENS. YOU ESCAPE!":STOP
-1570 LET R=20:LET L=200
-1580 DIM D$(20):DIM R$(20):DIM L(6):DIM O$(6)
-1590 DIM F(20):DIM H$(6)
-1600 FOR I=1 TO 6:READ O$(I):NEXT I
-1610 DATA "KEY","CATNIP","LASER","MILK","CARD","DOOR"
-1620 FOR I=1 TO 6:READ L(I):NEXT I
-1630 DATA 17,15,5,17,18,8
-1640 FOR I=1 TO 6:READ H$(I):NEXT I
-1650 DATA "TAKE","DROP","GO","GIVE","INSERT","OPEN"
-1660 FOR I=1 TO 20:READ R$(I):NEXT I
-1670 DATA "N","E","S","W","NS","NS","W","E","NS","NS"
-1680 DATA "E","W","N","S","N","S","E","W","N",""
-1690 FOR I=1 TO 20:READ D$(I):NEXT I
-1700 DATA "CELL","CORRIDOR","LAB","SLEEPING QUARTERS","CAT PEN"
-1710 DATA "STORES","GUARD ROOM","AIRLOCK","CONTROL ROOM","SHUTTLE"
-1720 DATA "OBSERVATORY","DOCK","CRYO CHAMBER","CANTEEN","GALLEY"
-1730 DATA "HYDROPONICS","ENGINE ROOM","ARMOURY","CAPTAIN'S CABIN"
-1740 DATA "AIR VENT"
-1750 RETURN
+350 IF VB>14 THEN GOTO 380
+360 ON VB GOSUB 480,550,550,550,550,550,550,550,760,790,790,860,920,970
+370 GOTO 390
+380 ON VB-14 GOSUB 1080,1100,1180,1250,1320,1340,1370,1400,1460,1510,1560
+390 IF F(14)=0 AND L>0 THEN GOTO 20
+400 IF L<1 THEN LET M$="YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!"
+410 PRINT M$:PRINT "GAME OVER"
+420 IF L>0 THEN GOSUB 1510
+430 STOP
+440 FOR I=1 TO W
+450 IF W$=O$(I) THEN LET OB=I
+460 NEXT I
+470 RETURN
+480 PRINT "YOU ARE CARRYING:"
+490 FOR I=1 TO G
+500 IF L(I)=25 THEN PRINT O$(I);",";
+510 NEXT I
+520 LET M$="":PRINT
+530 GOSUB 1550
+540 RETURN
+550 LET D=0
+560 IF OB=0 THEN LET D=VB-2
+570 IF OB>24 THEN LET D=OB-24
+580 IF R=19 AND D=6 THEN LET D=4
+590 IF R=20 AND D=6 THEN LET D=4
+600 IF R=20 AND D=5 THEN LET D=3
+610 IF F(9)=0 AND R=20 AND D=4 THEN LET M$="THE CAT WILL NOT LET YOU":RETURN
+620 IF R=2 AND L(1)=25 AND D=3 THEN LET M$=M1$:RETURN
+630 IF R=7 AND F(3)=0 THEN LET M$="AN ANGRY MOUSE BARS YOUR WAY":RETURN
+640 LET F(13)=0:LET RL=LEN(R$(R))
+650 FOR I=1 TO RL
+660 LET U$=MID$(R$(R),I,1)
+670 IF (U$="N" AND D=1 AND F(13)=0) THEN LET R=R-6:LET F(13)=1
+680 IF (U$="S" AND D=2 AND F(13)=0) THEN LET R=R+6:LET F(13)=1
+690 IF (U$="W" AND D=3 AND F(13)=0) THEN LET R=R-1:LET F(13)=1
+700 IF (U$="E" AND D=4 AND F(13)=0) THEN LET R=R+1:LET F(13)=1
+710 NEXT I
+720 LET M$="OK"
+730 IF F(13)=0 THEN LET M$="YOU CANNOT GO THAT WAY"
+740 IF D<1 THEN LET M$="GO WHERE?"
+750 RETURN
+760 LET M$="ARE YOU PRACTISING FOR THE OLYMPICS?"
+770 IF F(10)=1 AND (R=9 OR R=3) THEN LET M$="IT IS TOO FAR TO JUMP"
+780 RETURN
+790 IF OB=8 THEN LET M$=V$+" THE "+W$+M2$:RETURN
+800 IF OB>G THEN LET M$="I CANNOT GET THE "+W$:RETURN
+810 IF L(OB)<>R THEN LET M$="IT IS NOT HERE"
+820 IF F(OB)<>0 THEN LET M$="WHAT "+W$+"?"
+830 IF L(OB)=25 THEN LET M$="YOU ALREADY HAVE IT"
+840 IF OB>0 AND L(OB)=R AND F(OB)=0 THEN LET L(OB)=25:LET M$=M3$+W$
+850 RETURN
+860 IF L(OB)<25 THEN RETURN
+870 LET M$="NOT REALLY!":IF OB<>1 THEN RETURN
+880 PRINT "PUT KEY WHERE"
+890 INPUT W$:IF W$>"" THEN GOSUB 440
+900 IF (OB=8 OR W$="ON "+O$(8)) THEN LET M$=M4$:LET F(15)=1:LET L(1)=R
+910 RETURN
+920 IF F(11)=0 AND L(7)=25 THEN LET F(11)=1:LET F(3)=0:LET L(3)=0:LET M$=M5$
+930 IF F(11)=1 AND L(7)=25 AND R=20 THEN LET F(9)=1:LET M$=M$+M6$
+940 IF R=21 AND OB=24 THEN LET F(4)=0:LET M$="DUST SETTLES"
+950 IF OB=16 THEN GOSUB 970
+960 RETURN
+970 LET M$="NOTHING OF INTEREST"
+980 IF OB=16 AND R=12 THEN LET F(2)=0:LET M$="IT IS A MICRO - VCR"
+990 IF OB=24 AND R=21 THEN LET M$="SOMETHING INSIDE"
+1000 IF OB=19 AND R=24 THEN GOSUB 1400
+1010 IF OB=23 AND R=12 THEN LET M$=M7$
+1020 IF OB=7 THEN LET M$="IT CONTAINS A LARGE FLY"
+1030 IF OB=9 AND R=20 AND F(9)=0 THEN LET M$="IT BITES AND SCRATCHES!"
+1040 IF OB=4 THEN GOSUB 1080
+1050 IF OB=1 AND L(1)=25 THEN LET M$="THE NUMBER '111' IS ENGRAVED ON IT"
+1060 IF OB=6 AND L(6)=25 THEN LET M$="THERE IS A BIG RED BUTTON"
+1070 RETURN
+1080 LET M$=MG$:IF OB=4 AND L(OB)=25 THEN LET M$=MF$
+1090 RETURN
+1100 IF OB<>5 THEN LET M$="CANNOT TIE "+W$:RETURN
+1110 IF L(5)<25 THEN RETURN
+1120 LET W$="":PRINT "TIE THE THREAD TO WHAT"
+1130 INPUT W$
+1140 IF W$>"" THEN GOSUB 440
+1150 LET M$="CANNOT TIE IT TO "+W$
+1160 IF OB=13 AND R=9 THEN LET F(5)=1:LET L(5)=0:LET M$=M8$
+1170 RETURN
+1180 IF OB=5 AND F(5)=0 THEN LET M$="IT IS NOT TIED TO ANYTHING!"
+1190 IF OB=5 AND R=9 AND F(5)=1 THEN LET R=8:LET F(10)=0:LET M$="OK":RETURN
+1200 IF OB=5 AND R=8 AND F(5)=1 THEN LET R=9:LET F(10)=1:LET M$="OK"
+1210 IF OB=13 AND R=9 THEN LET M$="IT IS TOO SMOOTH TO CLIMB"
+1220 IF OB=W AND R=19 THEN LET OB=30:GOSUB 550
+1230 IF OB=W AND R=20 THEN LET OB=29:GOSUB 550
+1240 RETURN
+1250 IF OB<>6 OR L(6)<>25 THEN RETURN
+1260 LET W$="":PRINT "POINT IT AT WHAT"
+1270 INPUT W$
+1280 IF W$>"" THEN GOSUB 440
+1290 IF OB=22 THEN LET F(6)=1
+1300 LET M$="VERY WELL"
+1310 RETURN
+1320 IF OB=3 AND L(OB)=25 THEN LET L(OB)=0:LET M$="MUNCH CHOMP"
+1330 RETURN
+1340 IF (OB=19 OR OB=17) AND R=24 AND L(1)<25 THEN LET M$=M9$:LET L=L-12:LET F(16)=1
+1350 IF (OB=19 OR OB=17) AND R=24 AND L(1)=25 THEN LET F(12)=1:LET M$=MH$
+1360 RETURN
+1370 IF OB=3 AND R=7 AND L(OB)=25 THEN LET F(3)=1:LET L(OB)=0:LET B=B+1:LET M$=MA$
+1380 IF L(OB)=25 THEN LET L(OB)=R:LET M$="DONE"
+1390 RETURN
+1400 IF R<>24 THEN LET M$="NOTHING HERE TO TYPE ON!":RETURN
+1410 IF F(12)=0 THEN LET M$="THIS TERMINAL IS NON-ACTIVATED":RETURN
+1420 LET M$="THE TERMINAL ECHOES :"+W$
+1430 IF OB=18 THEN LET M$="CODEWORD ACCEPTED":LET F(17)=1
+1440 IF OB=20 THEN LET M$="TERMINAL ID"
+1450 RETURN
+1460 IF R=14 AND OB=11 AND L(8)=22 THEN LET L(8)=14:LET M$=MB$+MC$:RETURN
+1470 IF R=14 AND OB=11 AND L(8)=14 THEN LET L(8)=22:LET M$=MB$+MD$
+1480 IF F(15)=1 THEN LET L(1)=L(8)
+1490 IF OB=21 AND F(6)=1 AND L(6)=25 AND R=18 AND F(17)=1 THEN LET B=B+10:LET M$=ME$:LET F(14)=1
+1500 RETURN
+1510 LET S=0:FOR I=1 TO G
+1520 IF L(I)=25 THEN LET S=S+1
+1530 NEXT I
+1540 LET S=S+B:PRINT "YOUR SCORE = ";S
+1550 IF F(14)=0 THEN PRINT "PRESS RETURN TO CONTINUE":INPUT Q$
+1560 RETURN
+1570 LET V=24:LET W=31:LET G=8
+1580 DIM R$(24):DIM O$(W):DIM H$(V)
+1590 DIM L(G):DIM F(17)
+1600 DATA "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE"
+1610 DATA "AT A MOUSEHOLE IN A CORNER OF THE ROOM","ON THE EDGE OF A HIGH TABLE"
+1620 DATA "AT THE BACK OF A HALLWAY","IN A STORAGE ROOM","IN THE KITCHEN"
+1630 DATA "FURTHER DOWN A DARK SMELLY TUNNEL","BY A RAILWAY SIDING"
+1640 DATA "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE"
+1650 DATA "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE"
+1660 DATA "IN A YELLOW FRONT ROOM","BY A TV SET AND A RECORDER"
+1670 DATA "AT THE END OF A DARK TUNNEL"
+1680 DATA "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS"
+1690 DATA "ALONGSIDE THE WINDING TRACK"
+1700 DATA "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL"
+1710 DATA "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS"
+1720 DATA "STANDING ON THE MAXIMISER PAD"
+1730 DATA "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY"
+1740 DATA "ON A SHORT STEP STOOL"
+1750 DATA "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS"
+1760 DATA "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES"
+1770 DATA "AT THE BASE OF A SWIVEL CHIAR"
+1780 DATA "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK"
+1790 DATA 16,12,3,21,5,17,19,14
+1800 DATA "I","GO","N","S","W","E","U","D","JUMP","GET","TAKE","PUT","OPEN"
+1810 DATA "EXAMINE","READ","TIE","CLIMB","POINT","EAT","UNLOCK","LEAVE","TYPE"
+1820 DATA "PRESS","SCORE","SE","SW","SE","SWE","WE","SW","NS","NS","NE","NW"
+1830 DATA "EW","NW","NS","NE","EW","W","S","S","NED","EWUD","EW","EW","NEW"
+1840 DATA "NW","KEY","CASSETTE","CHEESE","PAPER","THREAD","REMOTE-CONTROL"
+1850 DATA "BOTTLE","TRAIN","CAT","DOOR","SWITCH","TUNNEL","TREE","HOLE","MOUSE"
+1860 DATA "VIDEO","COMPUTER","GROCER","TERMINAL","111","BUTTON","MAXIMISER"
+1870 DATA "TV","BOX","NORTH","SOUTH","WEST","EAST","UP","DOWN","STOOL"
+1880 FOR I=1 TO 24:READ D$:NEXT I:FOR I=1 TO G:READ L(I):NEXT I
+1890 FOR I=1 TO V:READ H$(I):NEXT I:FOR I=1 TO 24:READ R$(I):NEXT I
+1900 FOR I=1 TO W:READ O$(I):NEXT I:LET F(10)=1:LET F(4)=1:LET F(2)=1
+1910 LET R=11:LET B=8:LET L=100:LET M$="YOU AWAKEN..":LET MH$="TERMINAL ACTIVE"
+1920 LET M1$="YOU CANNOT TAKE THE KEY THROUGH":LET M2$=" EH? VERY FUNNY!"
+1930 LET M3$="YOU HAVE THE ":LET M4$="WELL DONE!":LET MG$="NOTHING OF INTEREST"
+1940 LET M5$="A LOUDLY BUZZING FLY FLIES OUT":LET MB$="THE TRAIN CHUGS "
+1950 LET M7$="IT IS JUST A BOX WITH PHOTO STUCK ON":LET M9$="*! TAMPER *!"
+1960 LET M8$="IT IS SECURELY TIED.":LET M6$=" AND THE CAT CHASES AFTER IT!"
+1970 LET MA$="THE MOUSE RUNS OFF WITH IT.":LET MF$="TERMINAL PASSWORD="+O$(18)
+1980 LET MC$="INTO SIGHT AND STOPS HERE":LET MD$="AWAY AND INTO A TUNNEL"
+1990 LET ME$="THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE"
+2000 RETURN
 ```
 
 </details>
 
 ## Modern Implementations
 
-The rewrites below keep the spirit of the original two-word parser while trimming the content to a handful of rooms and scripted interactions. Commands such as `GO NORTH`, `TAKE KEY`, `USE CARD`, and `LOOK` will lead you through a tiny escape scenario.
+Every port keeps the book's design: a 24-room grid, one list of verbs and one of nouns, a place for each object (`25` means *you carry it*), a handful of flags, and a parser that splits what you type into two words. The BASIC arrays start at 1, so the rooms, verbs and nouns do too, and the quirks of the original are kept on purpose (the angry mouse blocks every direction, and pressing anything takes the key with the train). The one place the BASIC would stop with a subscript error, `PUT CAT`, is handled quietly. Type in capitals or not, the games shout your words for you.
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
-using System;
-using System.Collections.Generic;
+using System.Globalization;
 
-namespace WeirdComputerGames;
-
-public static class Micropuzzle
+// Micro Puzzle: a mini text adventure. Arrays are 1-based like the BASIC original (index 0 is unused).
+class Micropuzzle
 {
-    private record Room(string Name, string Description,
-        Dictionary<string, string> Exits,
-        List<string> Items);
+    // Verbs, in the order of the BASIC DATA lines
+    const int Inventory = 1, Go = 2, Jump = 9, Get = 10, Take = 11, Put = 12, Open = 13, Examine = 14,
+              Read = 15, Tie = 16, Climb = 17, Point = 18, Eat = 19, Unlock = 20, Leave = 21,
+              Type = 22, Press = 23, Score = 24, Unknown = 25;
 
-    public static void Main()
+    // Nouns 1-8 are the objects you can carry, the rest are things you can only look at or use
+    const int Key = 1, Cassette = 2, Cheese = 3, Paper = 4, Thread = 5, Remote = 6, Bottle = 7, Train = 8,
+              Cat = 9, Switch = 11, Tree = 13, Video = 16, Computer = 17, Grocer = 18, Terminal = 19,
+              Number111 = 20, Button = 21, Maximiser = 22, Tv = 23, Box = 24, Stool = 31;
+
+    // Flags (F in the BASIC listing). Flags 1-8 hide the object with the same number.
+    const int CassetteHidden = 2, MouseFed = 3, PaperHidden = 4, ThreadTied = 5, RemoteAimed = 6,
+              CatGone = 9, OnTable = 10, FlyReleased = 11, TerminalOn = 12, Moved = 13, Won = 14,
+              KeyOnTrain = 15, Countdown = 16, CodeAccepted = 17;
+
+    const int Items = 8, Carried = 25;
+
+    static readonly string[] Rooms =
     {
-        var rooms = new Dictionary<string, Room>
+        "",
+        "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE",
+        "AT A MOUSEHOLE IN A CORNER OF THE ROOM",
+        "ON THE EDGE OF A HIGH TABLE",
+        "AT THE BACK OF A HALLWAY",
+        "IN A STORAGE ROOM",
+        "IN THE KITCHEN",
+        "FURTHER DOWN A DARK SMELLY TUNNEL",
+        "BY A RAILWAY SIDING",
+        "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE",
+        "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE",
+        "IN A YELLOW FRONT ROOM",
+        "BY A TV SET AND A RECORDER",
+        "AT THE END OF A DARK TUNNEL",
+        "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS",
+        "ALONGSIDE THE WINDING TRACK",
+        "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL",
+        "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS",
+        "STANDING ON THE MAXIMISER PAD",
+        "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY",
+        "ON A SHORT STEP STOOL",
+        "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS",
+        "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES",
+        "AT THE BASE OF A SWIVEL CHIAR",
+        "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK",
+    };
+
+    // The rooms form a grid, six per row. These letters say which ways out each room has.
+    static readonly string[] Exits =
+    {
+        "", "SE", "SW", "SE", "SWE", "WE", "SW", "NS", "NS", "NE", "NW", "EW", "NW",
+        "NS", "NE", "EW", "W", "S", "S", "NED", "EWUD", "EW", "EW", "NEW", "NW",
+    };
+
+    static readonly string[] Verbs =
+    {
+        "", "I", "GO", "N", "S", "W", "E", "U", "D", "JUMP", "GET", "TAKE", "PUT", "OPEN",
+        "EXAMINE", "READ", "TIE", "CLIMB", "POINT", "EAT", "UNLOCK", "LEAVE", "TYPE", "PRESS", "SCORE",
+    };
+
+    static readonly string[] Nouns =
+    {
+        "", "KEY", "CASSETTE", "CHEESE", "PAPER", "THREAD", "REMOTE-CONTROL", "BOTTLE", "TRAIN", "CAT",
+        "DOOR", "SWITCH", "TUNNEL", "TREE", "HOLE", "MOUSE", "VIDEO", "COMPUTER", "GROCER", "TERMINAL",
+        "111", "BUTTON", "MAXIMISER", "TV", "BOX", "NORTH", "SOUTH", "WEST", "EAST", "UP", "DOWN", "STOOL",
+    };
+
+    // Where each object starts
+    static readonly int[] StartRoom = { 0, 16, 12, 3, 21, 5, 17, 19, 14 };
+
+    static int room = 11, bonus = 8, timeLeft = 100;
+    static string message = "YOU AWAKEN..";
+    static readonly int[] loc = new int[Items + 1];    // L: room of each object, 25 = carried, 0 = gone
+    static readonly int[] flag = new int[18];          // F
+    static string verbWord = "", nounWord = "";
+    static int verb, obj;
+
+    class EndOfInput : Exception { }
+
+    static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+    // BASIC string functions (1-based, forgiving about the length)
+    static string Mid(string s, int start, int len) =>
+        start < 1 || start > s.Length ? "" : s.Substring(start - 1, Math.Min(len, s.Length - start + 1));
+    static string Left(string s, int n) => n <= 0 ? "" : s.Substring(0, Math.Min(n, s.Length));
+    static string Right(string s, int n) => n <= 0 ? "" : s.Substring(s.Length - Math.Min(n, s.Length));
+
+    // Objects outside 1-8 are never carried (the original would stop with a subscript error)
+    static int Loc(int o) => o >= 0 && o <= Items ? loc[o] : 0;
+
+    static string Ask()
+    {
+        Console.Write("> ");
+        string? line = Console.ReadLine();
+        if (line is null) throw new EndOfInput();
+        return line.ToUpperInvariant();
+    }
+
+    static void Main()
+    {
+        for (int i = 1; i <= Items; i++) loc[i] = StartRoom[i];
+        flag[OnTable] = 1; flag[PaperHidden] = 1; flag[CassetteHidden] = 1;
+        try { Play(); }
+        catch (EndOfInput) { }
+    }
+
+    static void Play()
+    {
+        do
         {
-            ["cell"] = new Room(
-                "Holding Cell",
-                "Bare walls, flickering light, a locked door to the north.",
-                new() { ["N"] = "corridor" },
-                new List<string>()),
-            ["corridor"] = new Room(
-                "Guarded Corridor",
-                "A nervous robot guard snores beside a locker.",
-                new() { ["S"] = "cell", ["E"] = "lab" },
-                new List<string> { "card" }),
-            ["lab"] = new Room(
-                "Research Lab",
-                "Smashed glass covers the benches. A door to the east flashes red.",
-                new() { ["W"] = "corridor", ["E"] = "airlock" },
-                new List<string> { "key" }),
-            ["airlock"] = new Room(
-                "Airlock",
-                "A heavy outer door stands shut. A reader waits for an access card.",
-                new() { ["W"] = "lab", ["E"] = "docks" },
-                new List<string>()),
-            ["docks"] = new Room(
-                "Docks",
-                "Starlight shines on escape pods. Freedom is a step away.",
-                new() { },
-                new List<string>())
-        };
+            ShowRoom();
+            string input = Ask();
+            ParseCommand(input);
+            timeLeft--;
+            if (verb > Inventory + 13) RunLateVerb(); else RunEarlyVerb();
+        } while (flag[Won] == 0 && timeLeft > 0);
 
-        var inventory = new HashSet<string>();
-        string current = "cell";
-        bool airlockUnlocked = false;
+        if (timeLeft < 1) message = "YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!";
+        Console.WriteLine(message);
+        Console.WriteLine("GAME OVER");
+        if (timeLeft > 0) ShowScore();
+    }
 
-        while (true)
+    static void ShowRoom()
+    {
+        Console.Write("\x1b[2J\x1b[H");
+        Console.WriteLine("MICRO PUZZLE");
+        Console.WriteLine("============");
+        Console.WriteLine("YOU ARE " + Rooms[room]);
+        if (room == 20 && flag[CatGone] == 0) Console.WriteLine("YOU ARE CONFRONTED BY A LARGE CAT");
+        for (int i = 1; i <= Items; i++)
+            if (loc[i] == room && flag[i] == 0) Console.WriteLine("THERE IS A " + Nouns[i] + " HERE.");
+        Console.WriteLine();
+        Console.Write("YOU CAN GO ");
+        foreach (char c in Exits[room]) Console.Write(c + ",");
+        Console.WriteLine();
+        Console.WriteLine("------------------");
+        Console.WriteLine(message);
+        message = "WHAT?";
+        if (flag[Countdown] == 1) Console.WriteLine("SELF DESTRUCT COUNTDOWN AT :" + Num(timeLeft));
+        Console.WriteLine("WHAT WILL YOU DO NOW");
+    }
+
+    // Lines 180-330: split into two words and look them up
+    static void ParseCommand(string q)
+    {
+        verbWord = ""; nounWord = ""; verb = 0; obj = 0;
+        int li = q.Length;
+        for (int i = 1; i <= li; i++)
         {
-            var room = rooms[current];
-            Console.WriteLine($"\n{room.Name}\n{room.Description}");
-            if (room.Items.Count > 0)
-            {
-                Console.WriteLine("You see: " + string.Join(", ", room.Items));
-            }
-            Console.WriteLine("Exits: " + string.Join(", ", room.Exits.Keys));
-            Console.Write("Command (two words): ");
-            string[] parts = (Console.ReadLine() ?? string.Empty)
-                .Trim()
-                .ToUpperInvariant()
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
-                continue;
+            if (Mid(q, i, 1) == " " && verbWord == "") verbWord = Left(q, i - 1);
+            if (Mid(q, i + 1, 1) != " " && verbWord != "") { nounWord = Right(q, li - i); i = li; }
+        }
+        if (nounWord == "") verbWord = q;
+        for (int i = 1; i < Verbs.Length; i++)
+            if (verbWord == Verbs[i]) verb = i;
+        FindNoun();
+        if (verb == 0) verb = Unknown;
+        if (nounWord != "" && obj == 0) message = "THAT IS SILLY";
+        if (nounWord == "") message = "I NEED TWO WORDS";
+        if (verb > Score && obj > 0) message = "YOU CAN'T " + q;
+        if (verb > Score && obj == 0) message = "YOU DO NOT MAKE SENSE";
+        if (verb < Score && obj > 0 && obj <= Items) message = "YOU DO NOT HAVE " + nounWord;
+    }
 
-            string verb = parts[0];
-            string noun = parts.Length > 1 ? parts[1] : "";
+    // Lines 440-470: is the second word a known noun?
+    static void FindNoun()
+    {
+        for (int i = 1; i < Nouns.Length; i++)
+            if (nounWord == Nouns[i]) obj = i;
+    }
 
-            switch (verb)
-            {
-                case "LOOK":
-                    continue;
-                case "GO":
-                    if (room.Exits.TryGetValue(noun, out string next))
-                    {
-                        if (next == "docks" && !airlockUnlocked)
-                        {
-                            Console.WriteLine("The door stays locked.");
-                        }
-                        else
-                        {
-                            current = next;
-                        }
-                    }
-                    else
-                    {
-                        Console.WriteLine("You can't go that way.");
-                    }
-                    break;
-                case "TAKE":
-                    if (room.Items.Remove(noun.ToLower()))
-                    {
-                        inventory.Add(noun.ToLower());
-                        Console.WriteLine("Taken.");
-                    }
-                    else
-                    {
-                        Console.WriteLine("There isn't one here.");
-                    }
-                    break;
-                case "DROP":
-                    if (inventory.Remove(noun.ToLower()))
-                    {
-                        room.Items.Add(noun.ToLower());
-                        Console.WriteLine("Dropped.");
-                    }
-                    else
-                    {
-                        Console.WriteLine("You're not carrying that.");
-                    }
-                    break;
-                case "USE":
-                    HandleUse(noun.ToLower(), room, inventory, ref airlockUnlocked);
-                    if (airlockUnlocked && current == "docks")
-                    {
-                        Console.WriteLine("You launch an escape pod. FREEDOM!\n");
-                        return;
-                    }
-                    break;
-                case "INVENTORY":
-                    Console.WriteLine("Carrying: " + (inventory.Count == 0 ? "nothing" : string.Join(", ", inventory)));
-                    break;
-                default:
-                    Console.WriteLine("That doesn't work.");
-                    break;
-            }
+    static void RunEarlyVerb()
+    {
+        switch (verb)
+        {
+            case Inventory: ShowInventory(); break;
+            case >= Go and <= 8: Walk(); break;
+            case Jump: DoJump(); break;
+            case Get or Take: DoGet(); break;
+            case Put: DoPut(); break;
+            case Open: DoOpen(); break;
+            case Examine: DoExamine(); break;
         }
     }
 
-    private static void HandleUse(string noun, Room room,
-        HashSet<string> inventory, ref bool airlockUnlocked)
+    static void RunLateVerb()
     {
-        if (noun == "key" && room.Name == "Guarded Corridor" && inventory.Contains("key"))
+        switch (verb)
         {
-            Console.WriteLine("You rattle the locker open. A deck card slides out.");
-            room.Items.Add("card");
+            case Read: DoRead(); break;
+            case Tie: DoTie(); break;
+            case Climb: DoClimb(); break;
+            case Point: DoPoint(); break;
+            case Eat: DoEat(); break;
+            case Unlock: DoUnlock(); break;
+            case Leave: DoLeave(); break;
+            case Type: DoType(); break;
+            case Press: DoPress(); break;
+            case Score: ShowScore(); break;
         }
-        else if (noun == "card" && room.Name == "Airlock" && inventory.Contains("card"))
+    }
+
+    static void ShowInventory()
+    {
+        Console.WriteLine("YOU ARE CARRYING:");
+        for (int i = 1; i <= Items; i++)
+            if (loc[i] == Carried) Console.Write(Nouns[i] + ",");
+        message = "";
+        Console.WriteLine();
+        Pause();
+    }
+
+    static void Walk()
+    {
+        int dir = 0;
+        if (obj == 0) dir = verb - 2;
+        if (obj > 24) dir = obj - 24;
+        if (room == 19 && dir == 6) dir = 4;
+        if (room == 20 && dir == 6) dir = 4;
+        if (room == 20 && dir == 5) dir = 3;
+        if (flag[CatGone] == 0 && room == 20 && dir == 4) { message = "THE CAT WILL NOT LET YOU"; return; }
+        if (room == 2 && loc[Key] == Carried && dir == 3) { message = "YOU CANNOT TAKE THE KEY THROUGH"; return; }
+        if (room == 7 && flag[MouseFed] == 0) { message = "AN ANGRY MOUSE BARS YOUR WAY"; return; }
+        flag[Moved] = 0;
+        foreach (char c in Exits[room])
         {
-            airlockUnlocked = true;
-            Console.WriteLine("The reader beeps and the airlock door unlocks.");
+            if (flag[Moved] != 0) break;
+            if (c == 'N' && dir == 1) { room -= 6; flag[Moved] = 1; }
+            else if (c == 'S' && dir == 2) { room += 6; flag[Moved] = 1; }
+            else if (c == 'W' && dir == 3) { room -= 1; flag[Moved] = 1; }
+            else if (c == 'E' && dir == 4) { room += 1; flag[Moved] = 1; }
         }
-        else if (noun == "card" && room.Name == "Docks" && airlockUnlocked)
+        message = "OK";
+        if (flag[Moved] == 0) message = "YOU CANNOT GO THAT WAY";
+        if (dir < 1) message = "GO WHERE?";
+    }
+
+    static void DoJump()
+    {
+        message = "ARE YOU PRACTISING FOR THE OLYMPICS?";
+        if (flag[OnTable] == 1 && (room == 9 || room == 3)) message = "IT IS TOO FAR TO JUMP";
+    }
+
+    static void DoGet()
+    {
+        if (obj == Train) { message = verbWord + " THE " + nounWord + " EH? VERY FUNNY!"; return; }
+        if (obj > Items) { message = "I CANNOT GET THE " + nounWord; return; }
+        if (loc[obj] != room) message = "IT IS NOT HERE";
+        if (flag[obj] != 0) message = "WHAT " + nounWord + "?";
+        if (loc[obj] == Carried) message = "YOU ALREADY HAVE IT";
+        if (obj > 0 && loc[obj] == room && flag[obj] == 0) { loc[obj] = Carried; message = "YOU HAVE THE " + nounWord; }
+    }
+
+    static void DoPut()
+    {
+        if (Loc(obj) < Carried) return;
+        message = "NOT REALLY!";
+        if (obj != Key) return;
+        Console.WriteLine("PUT KEY WHERE");
+        nounWord = Ask();
+        if (nounWord != "") FindNoun();
+        if (obj == Train || nounWord == "ON " + Nouns[Train])
         {
-            Console.WriteLine("The pod accepts the card and powers up.");
+            message = "WELL DONE!";
+            flag[KeyOnTrain] = 1;
+            loc[Key] = room;
         }
-        else
+    }
+
+    static void DoOpen()
+    {
+        if (flag[FlyReleased] == 0 && loc[Bottle] == Carried)
         {
-            Console.WriteLine("Nothing happens.");
+            flag[FlyReleased] = 1; flag[MouseFed] = 0; loc[Cheese] = 0;
+            message = "A LOUDLY BUZZING FLY FLIES OUT";
+        }
+        if (flag[FlyReleased] == 1 && loc[Bottle] == Carried && room == 20)
+        {
+            flag[CatGone] = 1;
+            message += " AND THE CAT CHASES AFTER IT!";
+        }
+        if (room == 21 && obj == Box) { flag[PaperHidden] = 0; message = "DUST SETTLES"; }
+        if (obj == Video) DoExamine();
+    }
+
+    static void DoExamine()
+    {
+        message = "NOTHING OF INTEREST";
+        if (obj == Video && room == 12) { flag[CassetteHidden] = 0; message = "IT IS A MICRO - VCR"; }
+        if (obj == Box && room == 21) message = "SOMETHING INSIDE";
+        if (obj == Terminal && room == 24) DoType();
+        if (obj == Tv && room == 12) message = "IT IS JUST A BOX WITH PHOTO STUCK ON";
+        if (obj == Bottle) message = "IT CONTAINS A LARGE FLY";
+        if (obj == Cat && room == 20 && flag[CatGone] == 0) message = "IT BITES AND SCRATCHES!";
+        if (obj == Paper) DoRead();
+        if (obj == Key && loc[Key] == Carried) message = "THE NUMBER '111' IS ENGRAVED ON IT";
+        if (obj == Remote && loc[Remote] == Carried) message = "THERE IS A BIG RED BUTTON";
+    }
+
+    static void DoRead()
+    {
+        message = "NOTHING OF INTEREST";
+        if (obj == Paper && loc[Paper] == Carried) message = "TERMINAL PASSWORD=" + Nouns[Grocer];
+    }
+
+    static void DoTie()
+    {
+        if (obj != Thread) { message = "CANNOT TIE " + nounWord; return; }
+        if (loc[Thread] < Carried) return;
+        nounWord = "";
+        Console.WriteLine("TIE THE THREAD TO WHAT");
+        nounWord = Ask();
+        if (nounWord != "") FindNoun();
+        message = "CANNOT TIE IT TO " + nounWord;
+        if (obj == Tree && room == 9)
+        {
+            flag[ThreadTied] = 1; loc[Thread] = 0;
+            message = "IT IS SECURELY TIED.";
+        }
+    }
+
+    static void DoClimb()
+    {
+        if (obj == Thread && flag[ThreadTied] == 0) message = "IT IS NOT TIED TO ANYTHING!";
+        if (obj == Thread && room == 9 && flag[ThreadTied] == 1) { room = 8; flag[OnTable] = 0; message = "OK"; return; }
+        if (obj == Thread && room == 8 && flag[ThreadTied] == 1) { room = 9; flag[OnTable] = 1; message = "OK"; }
+        if (obj == Tree && room == 9) message = "IT IS TOO SMOOTH TO CLIMB";
+        if (obj == Stool && room == 19) { obj = 30; Walk(); }   // "down" from the shelf is east, onto the stool
+        if (obj == Stool && room == 20) { obj = 29; Walk(); }   // "up" from the stool is west, back to the shelf
+    }
+
+    static void DoPoint()
+    {
+        if (obj != Remote || loc[Remote] != Carried) return;
+        nounWord = "";
+        Console.WriteLine("POINT IT AT WHAT");
+        nounWord = Ask();
+        if (nounWord != "") FindNoun();
+        if (obj == Maximiser) flag[RemoteAimed] = 1;
+        message = "VERY WELL";
+    }
+
+    static void DoEat()
+    {
+        if (obj == Cheese && loc[Cheese] == Carried) { loc[Cheese] = 0; message = "MUNCH CHOMP"; }
+    }
+
+    static void DoUnlock()
+    {
+        bool atLock = (obj == Terminal || obj == Computer) && room == 24;
+        if (atLock && loc[Key] < Carried)
+        {
+            message = "*! TAMPER *!";
+            timeLeft -= 12;
+            flag[Countdown] = 1;
+        }
+        if (atLock && loc[Key] == Carried) { flag[TerminalOn] = 1; message = "TERMINAL ACTIVE"; }
+    }
+
+    static void DoLeave()
+    {
+        if (obj == Cheese && room == 7 && loc[Cheese] == Carried)
+        {
+            flag[MouseFed] = 1; loc[Cheese] = 0; bonus++;
+            message = "THE MOUSE RUNS OFF WITH IT.";
+        }
+        if (Loc(obj) == Carried) { loc[obj] = room; message = "DONE"; }
+    }
+
+    static void DoType()
+    {
+        if (room != 24) { message = "NOTHING HERE TO TYPE ON!"; return; }
+        if (flag[TerminalOn] == 0) { message = "THIS TERMINAL IS NON-ACTIVATED"; return; }
+        message = "THE TERMINAL ECHOES :" + nounWord;
+        if (obj == Grocer) { message = "CODEWORD ACCEPTED"; flag[CodeAccepted] = 1; }
+        if (obj == Number111) message = "TERMINAL ID";
+    }
+
+    static void DoPress()
+    {
+        if (room == 14 && obj == Switch && loc[Train] == 22)
+        {
+            loc[Train] = 14;
+            message = "THE TRAIN CHUGS INTO SIGHT AND STOPS HERE";
+            return;
+        }
+        if (room == 14 && obj == Switch && loc[Train] == 14)
+        {
+            loc[Train] = 22;
+            message = "THE TRAIN CHUGS AWAY AND INTO A TUNNEL";
+        }
+        if (flag[KeyOnTrain] == 1) loc[Key] = loc[Train];
+        if (obj == Button && flag[RemoteAimed] == 1 && loc[Remote] == Carried && room == 18 && flag[CodeAccepted] == 1)
+        {
+            bonus += 10;
+            message = "THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE";
+            flag[Won] = 1;
+        }
+    }
+
+    static void ShowScore()
+    {
+        int score = bonus;
+        for (int i = 1; i <= Items; i++)
+            if (loc[i] == Carried) score++;
+        Console.WriteLine("YOUR SCORE = " + Num(score));
+        Pause();
+    }
+
+    static void Pause()
+    {
+        if (flag[Won] != 0) return;
+        Console.WriteLine("PRESS RETURN TO CONTINUE");
+        Ask();
+    }
+}
+```
+
+</details>
+
+<details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `Game` runs the loop, `Parser` turns a line into a `Command`, and `CommandRunner` hands it to `Movement`, `Handling`, `Looking` or `Devices`. `Map` knows the rooms, `World` knows what has changed, and the keyboard hides behind `IPlayerInput`. Two hundred lines of BASIC became twenty-two files. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`.
+
+#### Program.cs
+
+```csharp
+// Run it with: dotnet run
+new Game(new World(), new Terminal(new ConsoleInput(), Console.Out)).Run();
+```
+
+#### Game.cs
+
+```csharp
+// The game loop: show the room, listen, act, and count down the time
+class Game
+{
+    readonly World world;
+    readonly Terminal terminal;
+    readonly Looking looking;
+    readonly CommandRunner runner;
+
+    public Game(World world, Terminal terminal)
+    {
+        this.world = world;
+        this.terminal = terminal;
+
+        var devices = new Devices(world, terminal);
+        looking = new Looking(world, terminal, devices);
+        var handling = new Handling(world, terminal, looking);
+        runner = new CommandRunner(new Movement(world), handling, looking, devices);
+    }
+
+    public void Run()
+    {
+        try
+        {
+            Play();
+        }
+        catch (EndOfInputException)
+        {
+            // No more input: stop quietly
+        }
+    }
+
+    void Play()
+    {
+        do
+        {
+            RoomView.Show(world, terminal);
+            Command command = Parser.Parse(terminal.Ask());
+            if (command.Complaint is not null) world.Message = command.Complaint;
+            world.TimeLeft--;
+            runner.Run(command);
+        } while (!world.Won && world.TimeLeft > 0);
+
+        if (world.TimeLeft < 1) world.Message = "YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!";
+        terminal.WriteLine(world.Message);
+        terminal.WriteLine("GAME OVER");
+        if (world.TimeLeft > 0) looking.ShowScore();
+    }
+}
+```
+
+#### Terminal.cs
+
+```csharp
+// Everything the game says and asks goes through here
+class Terminal(IPlayerInput input, TextWriter output)
+{
+    public void Write(string text) => output.Write(text);
+
+    public void WriteLine(string text = "") => output.WriteLine(text);
+
+    public void Clear() => output.Write("\x1b[2J\x1b[H");
+
+    // The BASIC game only understands capital letters, so we shout the player's words for them
+    public string Ask()
+    {
+        output.Write("> ");
+        output.Flush();
+        string? line = input.ReadLine();
+        if (line is null) throw new EndOfInputException();
+        return line.ToUpperInvariant();
+    }
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+interface IPlayerInput
+{
+    // Returns null when there is no more input
+    string? ReadLine();
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+class ConsoleInput : IPlayerInput
+{
+    public string? ReadLine() => Console.ReadLine();
+}
+```
+
+#### EndOfInputException.cs
+
+```csharp
+// Thrown when the player's input runs out, so the game can stop quietly
+class EndOfInputException : Exception
+{
+}
+```
+
+#### Parser.cs
+
+```csharp
+// Lines 180-330 of the BASIC program: split the line into two words and look them up
+static class Parser
+{
+    public static Command Parse(string line)
+    {
+        string verbWord = "", nounWord = "";
+        int length = line.Length;
+        for (int i = 1; i <= length; i++)
+        {
+            if (Text.Mid(line, i, 1) == " " && verbWord == "") verbWord = Text.Left(line, i - 1);
+            if (Text.Mid(line, i + 1, 1) != " " && verbWord != "")
+            {
+                nounWord = Text.Right(line, length - i);
+                i = length;
+            }
+        }
+        if (nounWord == "") verbWord = line;
+
+        Verb verb = Vocabulary.FindVerb(verbWord);
+        Noun noun = Vocabulary.FindNoun(nounWord);
+
+        string? complaint = null;
+        if (nounWord != "" && noun == Noun.None) complaint = "THAT IS SILLY";
+        if (nounWord == "") complaint = "I NEED TWO WORDS";
+        if (verb == Verb.Unknown && noun != Noun.None) complaint = "YOU CAN'T " + line;
+        if (verb == Verb.Unknown && noun == Noun.None) complaint = "YOU DO NOT MAKE SENSE";
+        if (verb != Verb.Unknown && verb != Verb.Score && noun != Noun.None && noun <= Noun.Train)
+            complaint = "YOU DO NOT HAVE " + nounWord;
+
+        return new Command(line, verbWord, nounWord, verb, noun, complaint);
+    }
+}
+```
+
+#### Command.cs
+
+```csharp
+// What the player typed, split into two words. Complaint is what the game says if it did not get the command.
+record Command(string Line, string VerbWord, string NounWord, Verb Verb, Noun Noun, string? Complaint);
+```
+
+#### Vocabulary.cs
+
+```csharp
+// The words the game understands
+static class Vocabulary
+{
+    static readonly string[] verbWords =
+    {
+        "I", "GO", "N", "S", "W", "E", "U", "D", "JUMP", "GET", "TAKE", "PUT", "OPEN",
+        "EXAMINE", "READ", "TIE", "CLIMB", "POINT", "EAT", "UNLOCK", "LEAVE", "TYPE", "PRESS", "SCORE",
+    };
+
+    static readonly string[] nounWords =
+    {
+        "KEY", "CASSETTE", "CHEESE", "PAPER", "THREAD", "REMOTE-CONTROL", "BOTTLE", "TRAIN", "CAT",
+        "DOOR", "SWITCH", "TUNNEL", "TREE", "HOLE", "MOUSE", "VIDEO", "COMPUTER", "GROCER", "TERMINAL",
+        "111", "BUTTON", "MAXIMISER", "TV", "BOX", "NORTH", "SOUTH", "WEST", "EAST", "UP", "DOWN", "STOOL",
+    };
+
+    public static Verb FindVerb(string word)
+    {
+        Verb found = Verb.Unknown;
+        for (int i = 0; i < verbWords.Length; i++)
+            if (word == verbWords[i]) found = (Verb)(i + 1);
+        return found;
+    }
+
+    public static Noun FindNoun(string word)
+    {
+        Noun found = Noun.None;
+        for (int i = 0; i < nounWords.Length; i++)
+            if (word == nounWords[i]) found = (Noun)(i + 1);
+        return found;
+    }
+
+    // The noun the player typed in answer to a question, or the old one if the answer is not a noun
+    public static Noun FindNoun(string word, Noun fallback)
+    {
+        Noun found = FindNoun(word);
+        return found == Noun.None ? fallback : found;
+    }
+
+    public static string NameOf(Noun noun) => nounWords[(int)noun - 1];
+}
+```
+
+#### Verb.cs
+
+```csharp
+// The numbers follow the order of the verbs in the BASIC DATA lines
+enum Verb
+{
+    None, Inventory, Go, North, South, West, East, Up, Down, Jump, Get, Take, Put, Open,
+    Examine, Read, Tie, Climb, Point, Eat, Unlock, Leave, Type, Press, Score, Unknown
+}
+```
+
+#### Noun.cs
+
+```csharp
+// The numbers follow the order of the nouns in the BASIC DATA lines.
+// Key to Bottle (and the train) are things you can carry, North to Down are directions.
+enum Noun
+{
+    None, Key, Cassette, Cheese, Paper, Thread, Remote, Bottle, Train, Cat, Door, Switch, Tunnel, Tree, Hole,
+    Mouse, Video, Computer, Grocer, Terminal, Number111, Button, Maximiser, Tv, Box,
+    North, South, West, East, Up, Down, Stool
+}
+```
+
+#### Direction.cs
+
+```csharp
+enum Direction
+{
+    None, North, South, West, East, Up, Down,
+    Nowhere // What GO STOOL asks for: the stool is a noun, but not a direction
+}
+```
+
+#### Text.cs
+
+```csharp
+// BASIC's MID$, LEFT$ and RIGHT$: counting from 1, and forgiving about the length
+static class Text
+{
+    public static string Mid(string s, int start, int length) =>
+        start < 1 || start > s.Length ? "" : s.Substring(start - 1, Math.Min(length, s.Length - start + 1));
+
+    public static string Left(string s, int count) =>
+        count <= 0 ? "" : s.Substring(0, Math.Min(count, s.Length));
+
+    public static string Right(string s, int count) =>
+        count <= 0 ? "" : s.Substring(s.Length - Math.Min(count, s.Length));
+}
+```
+
+#### Map.cs
+
+```csharp
+// Twenty-four rooms in a grid, six to a row. North is one row up (minus 6), east is the next room (plus 1).
+static class Map
+{
+    public const int Start = 11;
+
+    static readonly string[] descriptions =
+    {
+        "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE",
+        "AT A MOUSEHOLE IN A CORNER OF THE ROOM",
+        "ON THE EDGE OF A HIGH TABLE",
+        "AT THE BACK OF A HALLWAY",
+        "IN A STORAGE ROOM",
+        "IN THE KITCHEN",
+        "FURTHER DOWN A DARK SMELLY TUNNEL",
+        "BY A RAILWAY SIDING",
+        "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE",
+        "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE",
+        "IN A YELLOW FRONT ROOM",
+        "BY A TV SET AND A RECORDER",
+        "AT THE END OF A DARK TUNNEL",
+        "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS",
+        "ALONGSIDE THE WINDING TRACK",
+        "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL",
+        "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS",
+        "STANDING ON THE MAXIMISER PAD",
+        "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY",
+        "ON A SHORT STEP STOOL",
+        "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS",
+        "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES",
+        "AT THE BASE OF A SWIVEL CHIAR",
+        "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK",
+    };
+
+    // The letters say which ways out each room has
+    static readonly string[] exits =
+    {
+        "SE", "SW", "SE", "SWE", "WE", "SW", "NS", "NS", "NE", "NW", "EW", "NW",
+        "NS", "NE", "EW", "W", "S", "S", "NED", "EWUD", "EW", "EW", "NEW", "NW",
+    };
+
+    public static string Describe(int room) => descriptions[room - 1];
+
+    public static string ExitsOf(int room) => exits[room - 1];
+
+    // The room you end up in, or 0 if there is no way out in that direction
+    public static int Step(int room, Direction direction)
+    {
+        foreach (char exit in ExitsOf(room))
+        {
+            if (exit == 'N' && direction == Direction.North) return room - 6;
+            if (exit == 'S' && direction == Direction.South) return room + 6;
+            if (exit == 'W' && direction == Direction.West) return room - 1;
+            if (exit == 'E' && direction == Direction.East) return room + 1;
+        }
+        return 0;
+    }
+}
+```
+
+#### Item.cs
+
+```csharp
+// Something you can find, carry and drop
+class Item(string name, int location, bool hidden = false)
+{
+    public const int Carried = 25;
+    public const int Gone = 0;
+
+    public string Name { get; } = name;
+    public int Location { get; set; } = location;
+    public bool Hidden { get; set; } = hidden;
+
+    public bool IsCarried => Location == Carried;
+}
+```
+
+#### World.cs
+
+```csharp
+// Everything that can change during the game
+class World
+{
+    // Index 0 is "nothing": what the BASIC arrays give you for a word that is not an object
+    public Item[] Items { get; } =
+    {
+        new("", Item.Gone),
+        new("KEY", 16),
+        new("CASSETTE", 12, hidden: true),
+        new("CHEESE", 3),
+        new("PAPER", 21, hidden: true),
+        new("THREAD", 5),
+        new("REMOTE-CONTROL", 17),
+        new("BOTTLE", 19),
+        new("TRAIN", 14),
+    };
+
+    public int Room { get; set; } = Map.Start;
+    public int Bonus { get; set; } = 8;
+    public int TimeLeft { get; set; } = 100;
+    public string Message { get; set; } = "YOU AWAKEN..";
+
+    public bool OnTable { get; set; } = true;
+    public bool CatGone { get; set; }
+    public bool FlyReleased { get; set; }
+    public bool TerminalOn { get; set; }
+    public bool KeyOnTrain { get; set; }
+    public bool Countdown { get; set; }
+    public bool CodeAccepted { get; set; }
+    public bool Won { get; set; }
+
+    public Item Key => Items[(int)Noun.Key];
+    public Item Cheese => Items[(int)Noun.Cheese];
+    public Item Paper => Items[(int)Noun.Paper];
+    public Item Thread => Items[(int)Noun.Thread];
+    public Item Remote => Items[(int)Noun.Remote];
+    public Item Bottle => Items[(int)Noun.Bottle];
+    public Item Train => Items[(int)Noun.Train];
+    public Item Cassette => Items[(int)Noun.Cassette];
+
+    // The BASIC program reuses the flag that hides an object to also mean something else:
+    // a hidden cheese is a fed mouse, a hidden thread is a tied thread and a hidden remote is an aimed remote.
+    public bool MouseFed { get => Cheese.Hidden; set => Cheese.Hidden = value; }
+    public bool ThreadTied { get => Thread.Hidden; set => Thread.Hidden = value; }
+    public bool RemoteAimed { get => Remote.Hidden; set => Remote.Hidden = value; }
+
+    public Item ItemFor(Noun noun) => noun >= Noun.Key && noun <= Noun.Train ? Items[(int)noun] : Items[0];
+}
+```
+
+#### RoomView.cs
+
+```csharp
+// Draws the screen the player sees before each command
+static class RoomView
+{
+    public static void Show(World world, Terminal terminal)
+    {
+        terminal.Clear();
+        terminal.WriteLine("MICRO PUZZLE");
+        terminal.WriteLine("============");
+        terminal.WriteLine("YOU ARE " + Map.Describe(world.Room));
+        if (world.Room == 20 && !world.CatGone) terminal.WriteLine("YOU ARE CONFRONTED BY A LARGE CAT");
+        for (int i = 1; i < world.Items.Length; i++)
+        {
+            Item item = world.Items[i];
+            if (item.Location == world.Room && !item.Hidden) terminal.WriteLine("THERE IS A " + item.Name + " HERE.");
+        }
+        terminal.WriteLine();
+        terminal.Write("YOU CAN GO ");
+        foreach (char exit in Map.ExitsOf(world.Room)) terminal.Write(exit + ",");
+        terminal.WriteLine();
+        terminal.WriteLine("------------------");
+        terminal.WriteLine(world.Message);
+        world.Message = "WHAT?";
+        if (world.Countdown) terminal.WriteLine("SELF DESTRUCT COUNTDOWN AT :" + world.TimeLeft.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        terminal.WriteLine("WHAT WILL YOU DO NOW");
+    }
+}
+```
+
+#### CommandRunner.cs
+
+```csharp
+// Sends each command to the class that knows how to do it
+class CommandRunner(Movement movement, Handling handling, Looking looking, Devices devices)
+{
+    public void Run(Command command)
+    {
+        switch (command.Verb)
+        {
+            case Verb.Inventory: looking.Inventory(); break;
+            case >= Verb.Go and <= Verb.Down: movement.Walk(command); break;
+            case Verb.Jump: movement.Jump(); break;
+            case Verb.Get or Verb.Take: handling.Get(command); break;
+            case Verb.Put: handling.Put(command); break;
+            case Verb.Open: handling.Open(command); break;
+            case Verb.Examine: looking.Examine(command); break;
+            case Verb.Read: looking.Read(command); break;
+            case Verb.Tie: handling.Tie(command); break;
+            case Verb.Climb: movement.Climb(command); break;
+            case Verb.Point: devices.Point(command); break;
+            case Verb.Eat: handling.Eat(command); break;
+            case Verb.Unlock: devices.Unlock(command); break;
+            case Verb.Leave: handling.Leave(command); break;
+            case Verb.Type: devices.Type(command); break;
+            case Verb.Press: devices.Press(command); break;
+            case Verb.Score: looking.ShowScore(); break;
+        }
+    }
+}
+```
+
+#### Movement.cs
+
+```csharp
+// Walking, jumping and climbing
+class Movement(World world)
+{
+    public void Walk(Command command)
+    {
+        Direction direction = Direction.None;
+        if (command.Noun == Noun.None) direction = (Direction)((int)command.Verb - 2);
+        if (command.Noun >= Noun.North) direction = (Direction)((int)command.Noun - 24);
+        Move(direction);
+    }
+
+    void Move(Direction direction)
+    {
+        int room = world.Room;
+        // On the shelf and on the stool, up and down mean east and west
+        if (room == 19 && direction == Direction.Down) direction = Direction.East;
+        if (room == 20 && direction == Direction.Down) direction = Direction.East;
+        if (room == 20 && direction == Direction.Up) direction = Direction.West;
+
+        if (!world.CatGone && room == 20 && direction == Direction.East)
+        {
+            world.Message = "THE CAT WILL NOT LET YOU";
+            return;
+        }
+        if (room == 2 && world.Key.IsCarried && direction == Direction.West)
+        {
+            world.Message = "YOU CANNOT TAKE THE KEY THROUGH";
+            return;
+        }
+        // Not only one way: the angry mouse stops you from going anywhere
+        if (room == 7 && !world.MouseFed)
+        {
+            world.Message = "AN ANGRY MOUSE BARS YOUR WAY";
+            return;
+        }
+
+        int next = Map.Step(room, direction);
+        if (next != 0) world.Room = next;
+        world.Message = next != 0 ? "OK" : "YOU CANNOT GO THAT WAY";
+        if (direction == Direction.None) world.Message = "GO WHERE?";
+    }
+
+    public void Jump()
+    {
+        world.Message = "ARE YOU PRACTISING FOR THE OLYMPICS?";
+        if (world.OnTable && (world.Room == 9 || world.Room == 3)) world.Message = "IT IS TOO FAR TO JUMP";
+    }
+
+    public void Climb(Command command)
+    {
+        Noun noun = command.Noun;
+        if (noun == Noun.Thread && !world.ThreadTied) world.Message = "IT IS NOT TIED TO ANYTHING!";
+        if (noun == Noun.Thread && world.Room == 9 && world.ThreadTied)
+        {
+            world.Room = 8;
+            world.OnTable = false;
+            world.Message = "OK";
+            return;
+        }
+        if (noun == Noun.Thread && world.Room == 8 && world.ThreadTied)
+        {
+            world.Room = 9;
+            world.OnTable = true;
+            world.Message = "OK";
+        }
+        if (noun == Noun.Tree && world.Room == 9) world.Message = "IT IS TOO SMOOTH TO CLIMB";
+        if (noun == Noun.Stool && world.Room == 19) Move(Direction.Down);
+        else if (noun == Noun.Stool && world.Room == 20) Move(Direction.Up);
+    }
+}
+```
+
+#### Handling.cs
+
+```csharp
+// Picking things up, putting them down and doing things with them
+class Handling(World world, Terminal terminal, Looking looking)
+{
+    public void Get(Command command)
+    {
+        if (command.Noun == Noun.Train)
+        {
+            world.Message = command.VerbWord + " THE " + command.NounWord + " EH? VERY FUNNY!";
+            return;
+        }
+        if (command.Noun > Noun.Train)
+        {
+            world.Message = "I CANNOT GET THE " + command.NounWord;
+            return;
+        }
+        Item item = world.ItemFor(command.Noun);
+        if (item.Location != world.Room) world.Message = "IT IS NOT HERE";
+        if (item.Hidden) world.Message = "WHAT " + command.NounWord + "?";
+        if (item.IsCarried) world.Message = "YOU ALREADY HAVE IT";
+        if (command.Noun != Noun.None && item.Location == world.Room && !item.Hidden)
+        {
+            item.Location = Item.Carried;
+            world.Message = "YOU HAVE THE " + command.NounWord;
+        }
+    }
+
+    public void Put(Command command)
+    {
+        if (!world.ItemFor(command.Noun).IsCarried) return;
+        world.Message = "NOT REALLY!";
+        if (command.Noun != Noun.Key) return;
+
+        terminal.WriteLine("PUT KEY WHERE");
+        string answer = terminal.Ask();
+        Noun target = Vocabulary.FindNoun(answer, command.Noun);
+        if (target == Noun.Train || answer == "ON " + Vocabulary.NameOf(Noun.Train))
+        {
+            world.Message = "WELL DONE!";
+            world.KeyOnTrain = true;
+            world.Key.Location = world.Room;
+        }
+    }
+
+    public void Open(Command command)
+    {
+        // Opening anything while you carry the bottle lets the fly out
+        if (!world.FlyReleased && world.Bottle.IsCarried)
+        {
+            world.FlyReleased = true;
+            world.MouseFed = false;
+            world.Cheese.Location = Item.Gone;
+            world.Message = "A LOUDLY BUZZING FLY FLIES OUT";
+        }
+        if (world.FlyReleased && world.Bottle.IsCarried && world.Room == 20)
+        {
+            world.CatGone = true;
+            world.Message += " AND THE CAT CHASES AFTER IT!";
+        }
+        if (world.Room == 21 && command.Noun == Noun.Box)
+        {
+            world.Paper.Hidden = false;
+            world.Message = "DUST SETTLES";
+        }
+        if (command.Noun == Noun.Video) looking.Examine(command);
+    }
+
+    public void Tie(Command command)
+    {
+        if (command.Noun != Noun.Thread)
+        {
+            world.Message = "CANNOT TIE " + command.NounWord;
+            return;
+        }
+        if (!world.Thread.IsCarried) return;
+
+        terminal.WriteLine("TIE THE THREAD TO WHAT");
+        string answer = terminal.Ask();
+        Noun target = Vocabulary.FindNoun(answer, command.Noun);
+        world.Message = "CANNOT TIE IT TO " + answer;
+        if (target == Noun.Tree && world.Room == 9)
+        {
+            world.ThreadTied = true;
+            world.Thread.Location = Item.Gone;
+            world.Message = "IT IS SECURELY TIED.";
+        }
+    }
+
+    public void Eat(Command command)
+    {
+        if (command.Noun == Noun.Cheese && world.Cheese.IsCarried)
+        {
+            world.Cheese.Location = Item.Gone;
+            world.Message = "MUNCH CHOMP";
+        }
+    }
+
+    public void Leave(Command command)
+    {
+        if (command.Noun == Noun.Cheese && world.Room == 7 && world.Cheese.IsCarried)
+        {
+            world.MouseFed = true;
+            world.Cheese.Location = Item.Gone;
+            world.Bonus++;
+            world.Message = "THE MOUSE RUNS OFF WITH IT.";
+        }
+        Item item = world.ItemFor(command.Noun);
+        if (item.IsCarried)
+        {
+            item.Location = world.Room;
+            world.Message = "DONE";
+        }
+    }
+}
+```
+
+#### Looking.cs
+
+```csharp
+// Looking at things, and asking how you are doing
+class Looking(World world, Terminal terminal, Devices devices)
+{
+    public void Examine(Command command)
+    {
+        Noun noun = command.Noun;
+        world.Message = "NOTHING OF INTEREST";
+        if (noun == Noun.Video && world.Room == 12)
+        {
+            world.Cassette.Hidden = false;
+            world.Message = "IT IS A MICRO - VCR";
+        }
+        if (noun == Noun.Box && world.Room == 21) world.Message = "SOMETHING INSIDE";
+        if (noun == Noun.Terminal && world.Room == 24) devices.Type(command);
+        if (noun == Noun.Tv && world.Room == 12) world.Message = "IT IS JUST A BOX WITH PHOTO STUCK ON";
+        if (noun == Noun.Bottle) world.Message = "IT CONTAINS A LARGE FLY";
+        if (noun == Noun.Cat && world.Room == 20 && !world.CatGone) world.Message = "IT BITES AND SCRATCHES!";
+        if (noun == Noun.Paper) Read(command);
+        if (noun == Noun.Key && world.Key.IsCarried) world.Message = "THE NUMBER '111' IS ENGRAVED ON IT";
+        if (noun == Noun.Remote && world.Remote.IsCarried) world.Message = "THERE IS A BIG RED BUTTON";
+    }
+
+    public void Read(Command command)
+    {
+        world.Message = "NOTHING OF INTEREST";
+        if (command.Noun == Noun.Paper && world.Paper.IsCarried)
+            world.Message = "TERMINAL PASSWORD=" + Vocabulary.NameOf(Noun.Grocer);
+    }
+
+    public void Inventory()
+    {
+        terminal.WriteLine("YOU ARE CARRYING:");
+        for (int i = 1; i < world.Items.Length; i++)
+            if (world.Items[i].IsCarried) terminal.Write(world.Items[i].Name + ",");
+        world.Message = "";
+        terminal.WriteLine();
+        PressReturn();
+    }
+
+    public void ShowScore()
+    {
+        int score = world.Bonus;
+        for (int i = 1; i < world.Items.Length; i++)
+            if (world.Items[i].IsCarried) score++;
+        terminal.WriteLine("YOUR SCORE = " + score.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        PressReturn();
+    }
+
+    void PressReturn()
+    {
+        if (world.Won) return;
+        terminal.WriteLine("PRESS RETURN TO CONTINUE");
+        terminal.Ask();
+    }
+}
+```
+
+#### Devices.cs
+
+```csharp
+// The remote control, the terminal and the railway switch
+class Devices(World world, Terminal terminal)
+{
+    public void Point(Command command)
+    {
+        if (command.Noun != Noun.Remote || !world.Remote.IsCarried) return;
+
+        terminal.WriteLine("POINT IT AT WHAT");
+        string answer = terminal.Ask();
+        Noun target = Vocabulary.FindNoun(answer, command.Noun);
+        if (target == Noun.Maximiser) world.RemoteAimed = true;
+        world.Message = "VERY WELL";
+    }
+
+    public void Unlock(Command command)
+    {
+        bool atLock = (command.Noun == Noun.Terminal || command.Noun == Noun.Computer) && world.Room == 24;
+        if (atLock && !world.Key.IsCarried)
+        {
+            world.Message = "*! TAMPER *!";
+            world.TimeLeft -= 12;
+            world.Countdown = true;
+        }
+        if (atLock && world.Key.IsCarried)
+        {
+            world.TerminalOn = true;
+            world.Message = "TERMINAL ACTIVE";
+        }
+    }
+
+    public void Type(Command command)
+    {
+        if (world.Room != 24)
+        {
+            world.Message = "NOTHING HERE TO TYPE ON!";
+            return;
+        }
+        if (!world.TerminalOn)
+        {
+            world.Message = "THIS TERMINAL IS NON-ACTIVATED";
+            return;
+        }
+        world.Message = "THE TERMINAL ECHOES :" + command.NounWord;
+        if (command.Noun == Noun.Grocer)
+        {
+            world.Message = "CODEWORD ACCEPTED";
+            world.CodeAccepted = true;
+        }
+        if (command.Noun == Noun.Number111) world.Message = "TERMINAL ID";
+    }
+
+    public void Press(Command command)
+    {
+        if (world.Room == 14 && command.Noun == Noun.Switch && world.Train.Location == 22)
+        {
+            world.Train.Location = 14;
+            world.Message = "THE TRAIN CHUGS INTO SIGHT AND STOPS HERE";
+            return;
+        }
+        if (world.Room == 14 && command.Noun == Noun.Switch && world.Train.Location == 14)
+        {
+            world.Train.Location = 22;
+            world.Message = "THE TRAIN CHUGS AWAY AND INTO A TUNNEL";
+        }
+        // Any press takes the key along with the train, even if you are carrying it
+        if (world.KeyOnTrain) world.Key.Location = world.Train.Location;
+        if (command.Noun == Noun.Button && world.RemoteAimed && world.Remote.IsCarried
+            && world.Room == 18 && world.CodeAccepted)
+        {
+            world.Bonus += 10;
+            world.Message = "THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE";
+            world.Won = true;
         }
     }
 }
 ```
 
 </details>
+
 <details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
-from dataclasses import dataclass, field
-from typing import Dict, List, Set
+# Micro Puzzle: a mini text adventure.
+# Lists are 1-based like the BASIC original (index 0 is unused).
 
-@dataclass
-class Room:
-    name: str
-    description: str
-    exits: Dict[str, str]
-    items: List[str] = field(default_factory=list)
+# Verbs, in the order of the BASIC DATA lines
+INVENTORY, GO, JUMP, GET, TAKE, PUT, OPEN, EXAMINE = 1, 2, 9, 10, 11, 12, 13, 14
+READ, TIE, CLIMB, POINT, EAT, UNLOCK, LEAVE, TYPE, PRESS, SCORE, UNKNOWN = range(15, 26)
 
-rooms = {
-    "cell": Room(
-        "Holding Cell",
-        "Bare walls, flickering light, a locked door to the north.",
-        {"N": "corridor"}
-    ),
-    "corridor": Room(
-        "Guarded Corridor",
-        "A nervous robot snores beside a steel locker.",
-        {"S": "cell", "E": "lab"},
-        ["card"]
-    ),
-    "lab": Room(
-        "Research Lab",
-        "Smashed glass and broken jars. A warning light flashes east.",
-        {"W": "corridor", "E": "airlock"},
-        ["key"]
-    ),
-    "airlock": Room(
-        "Airlock",
-        "A heavy door blocks the escape pods. A reader awaits a card.",
-        {"W": "lab", "E": "docks"}
-    ),
-    "docks": Room(
-        "Docks",
-        "Beyond the transparent hull lies space and freedom.",
-        {}
-    ),
-}
+# Nouns 1-8 are the objects you can carry, the rest are things you can only look at or use
+KEY, CASSETTE, CHEESE, PAPER, THREAD, REMOTE, BOTTLE, TRAIN = range(1, 9)
+CAT, SWITCH, TREE, VIDEO, COMPUTER, GROCER, TERMINAL = 9, 11, 13, 16, 17, 18, 19
+NUMBER_111, BUTTON, MAXIMISER, TV, BOX, STOOL = 20, 21, 22, 23, 24, 31
 
-inventory: Set[str] = set()
-current = "cell"
-airlock_unlocked = False
+# Flags (F in the BASIC listing). Flags 1-8 hide the object with the same number.
+CASSETTE_HIDDEN, MOUSE_FED, PAPER_HIDDEN, THREAD_TIED, REMOTE_AIMED = 2, 3, 4, 5, 6
+CAT_GONE, ON_TABLE, FLY_RELEASED, TERMINAL_ON, MOVED, WON = 9, 10, 11, 12, 13, 14
+KEY_ON_TRAIN, COUNTDOWN, CODE_ACCEPTED = 15, 16, 17
 
-while True:
-    room = rooms[current]
-    print(f"\n{room.name}\n{room.description}")
-    if room.items:
-        print("You see:", ", ".join(room.items))
-    if room.exits:
-        print("Exits:", ", ".join(room.exits.keys()))
+ITEMS, CARRIED = 8, 25
 
-    command = input("Command (two words): ").strip().upper().split()
-    if not command:
-        continue
-    verb = command[0]
-    noun = command[1] if len(command) > 1 else ""
+ROOMS = [
+    "",
+    "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE",
+    "AT A MOUSEHOLE IN A CORNER OF THE ROOM",
+    "ON THE EDGE OF A HIGH TABLE",
+    "AT THE BACK OF A HALLWAY",
+    "IN A STORAGE ROOM",
+    "IN THE KITCHEN",
+    "FURTHER DOWN A DARK SMELLY TUNNEL",
+    "BY A RAILWAY SIDING",
+    "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE",
+    "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE",
+    "IN A YELLOW FRONT ROOM",
+    "BY A TV SET AND A RECORDER",
+    "AT THE END OF A DARK TUNNEL",
+    "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS",
+    "ALONGSIDE THE WINDING TRACK",
+    "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL",
+    "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS",
+    "STANDING ON THE MAXIMISER PAD",
+    "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY",
+    "ON A SHORT STEP STOOL",
+    "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS",
+    "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES",
+    "AT THE BASE OF A SWIVEL CHIAR",
+    "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK",
+]
 
-    if verb == "LOOK":
-        continue
-    elif verb == "GO":
-        if noun in room.exits:
-            target = room.exits[noun]
-            if target == "docks" and not airlock_unlocked:
-                print("The door refuses to budge.")
-            else:
-                current = target
+# The rooms form a grid, six per row. These letters say which ways out each room has.
+EXITS = ["", "SE", "SW", "SE", "SWE", "WE", "SW", "NS", "NS", "NE", "NW", "EW", "NW",
+         "NS", "NE", "EW", "W", "S", "S", "NED", "EWUD", "EW", "EW", "NEW", "NW"]
+
+VERBS = ["", "I", "GO", "N", "S", "W", "E", "U", "D", "JUMP", "GET", "TAKE", "PUT", "OPEN",
+         "EXAMINE", "READ", "TIE", "CLIMB", "POINT", "EAT", "UNLOCK", "LEAVE", "TYPE", "PRESS", "SCORE"]
+
+NOUNS = ["", "KEY", "CASSETTE", "CHEESE", "PAPER", "THREAD", "REMOTE-CONTROL", "BOTTLE", "TRAIN", "CAT",
+         "DOOR", "SWITCH", "TUNNEL", "TREE", "HOLE", "MOUSE", "VIDEO", "COMPUTER", "GROCER", "TERMINAL",
+         "111", "BUTTON", "MAXIMISER", "TV", "BOX", "NORTH", "SOUTH", "WEST", "EAST", "UP", "DOWN", "STOOL"]
+
+# Where each object starts
+START_ROOM = [0, 16, 12, 3, 21, 5, 17, 19, 14]
+
+room, bonus, time_left = 11, 8, 100
+message = "YOU AWAKEN.."
+loc = START_ROOM[:]                  # L: room of each object, 25 = carried, 0 = gone
+flag = [0] * 18                      # F
+flag[ON_TABLE] = flag[PAPER_HIDDEN] = flag[CASSETTE_HIDDEN] = 1
+verb_word = noun_word = ""
+verb = obj = 0
+
+
+def mid(s, start, length):
+    """BASIC MID$ (1-based, forgiving about the length)."""
+    return s[start - 1:start - 1 + length] if start >= 1 else ""
+
+
+def left(s, n):
+    return s[:n] if n > 0 else ""
+
+
+def right(s, n):
+    return s[len(s) - n:] if n > 0 else ""
+
+
+def loc_of(o):
+    """Objects outside 1-8 are never carried (the original would stop with a subscript error)."""
+    return loc[o] if 0 <= o <= ITEMS else 0
+
+
+def ask():
+    return input("> ").upper()
+
+
+def play():
+    global message, time_left
+    while True:
+        show_room()
+        parse_command(ask())
+        time_left -= 1
+        if verb > 14:
+            run_late_verb()
         else:
-            print("You can't go that way.")
-    elif verb == "TAKE":
-        noun = noun.lower()
-        if noun in room.items:
-            room.items.remove(noun)
-            inventory.add(noun)
-            print("Taken.")
-        else:
-            print("There isn't one here.")
-    elif verb == "DROP":
-        noun = noun.lower()
-        if noun in inventory:
-            inventory.remove(noun)
-            room.items.append(noun)
-            print("Dropped.")
-        else:
-            print("You're not carrying that.")
-    elif verb == "USE":
-        noun = noun.lower()
-        if noun == "key" and current == "corridor" and "key" in inventory:
-            print("You pop open the locker and a deck card falls out.")
-            room.items.append("card")
-        elif noun == "card" and current == "airlock" and "card" in inventory:
-            airlock_unlocked = True
-            print("The reader beeps. The airlock unlocks!")
-        elif noun == "card" and current == "docks" and airlock_unlocked:
-            print("The pod accepts the card and slides open.")
-            print("You escape into space. FREEDOM!")
+            run_early_verb()
+        if flag[WON] != 0 or time_left <= 0:
             break
-        else:
-            print("Nothing happens.")
-    elif verb == "INVENTORY":
-        print("Carrying:", ", ".join(sorted(inventory)) or "nothing")
-    else:
-        print("That doesn't work.")
+
+    if time_left < 1:
+        message = "YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!"
+    print(message)
+    print("GAME OVER")
+    if time_left > 0:
+        show_score()
+
+
+def show_room():
+    global message
+    print("\x1b[2J\x1b[H", end="")
+    print("MICRO PUZZLE")
+    print("============")
+    print("YOU ARE " + ROOMS[room])
+    if room == 20 and flag[CAT_GONE] == 0:
+        print("YOU ARE CONFRONTED BY A LARGE CAT")
+    for i in range(1, ITEMS + 1):
+        if loc[i] == room and flag[i] == 0:
+            print("THERE IS A " + NOUNS[i] + " HERE.")
+    print()
+    print("YOU CAN GO ", end="")
+    for c in EXITS[room]:
+        print(c + ",", end="")
+    print()
+    print("------------------")
+    print(message)
+    message = "WHAT?"
+    if flag[COUNTDOWN] == 1:
+        print("SELF DESTRUCT COUNTDOWN AT :" + str(time_left))
+    print("WHAT WILL YOU DO NOW")
+
+
+def parse_command(q):
+    """Lines 180-330: split into two words and look them up."""
+    global verb_word, noun_word, verb, obj, message
+    verb_word = noun_word = ""
+    verb = obj = 0
+    li = len(q)
+    i = 1
+    while i <= li:
+        if mid(q, i, 1) == " " and verb_word == "":
+            verb_word = left(q, i - 1)
+        if mid(q, i + 1, 1) != " " and verb_word != "":
+            noun_word = right(q, li - i)
+            i = li
+        i += 1
+    if noun_word == "":
+        verb_word = q
+    for i in range(1, len(VERBS)):
+        if verb_word == VERBS[i]:
+            verb = i
+    find_noun()
+    if verb == 0:
+        verb = UNKNOWN
+    if noun_word != "" and obj == 0:
+        message = "THAT IS SILLY"
+    if noun_word == "":
+        message = "I NEED TWO WORDS"
+    if verb > SCORE and obj > 0:
+        message = "YOU CAN'T " + q
+    if verb > SCORE and obj == 0:
+        message = "YOU DO NOT MAKE SENSE"
+    if verb < SCORE and 0 < obj <= ITEMS:
+        message = "YOU DO NOT HAVE " + noun_word
+
+
+def find_noun():
+    """Lines 440-470: is the second word a known noun?"""
+    global obj
+    for i in range(1, len(NOUNS)):
+        if noun_word == NOUNS[i]:
+            obj = i
+
+
+def run_early_verb():
+    if verb == INVENTORY:
+        show_inventory()
+    elif GO <= verb <= 8:
+        walk()
+    elif verb == JUMP:
+        do_jump()
+    elif verb in (GET, TAKE):
+        do_get()
+    elif verb == PUT:
+        do_put()
+    elif verb == OPEN:
+        do_open()
+    elif verb == EXAMINE:
+        do_examine()
+
+
+def run_late_verb():
+    actions = {READ: do_read, TIE: do_tie, CLIMB: do_climb, POINT: do_point, EAT: do_eat,
+               UNLOCK: do_unlock, LEAVE: do_leave, TYPE: do_type, PRESS: do_press, SCORE: show_score}
+    if verb in actions:
+        actions[verb]()
+
+
+def show_inventory():
+    global message
+    print("YOU ARE CARRYING:")
+    for i in range(1, ITEMS + 1):
+        if loc[i] == CARRIED:
+            print(NOUNS[i] + ",", end="")
+    message = ""
+    print()
+    pause()
+
+
+def walk():
+    global message, room
+    direction = 0
+    if obj == 0:
+        direction = verb - 2
+    if obj > 24:
+        direction = obj - 24
+    if room == 19 and direction == 6:
+        direction = 4
+    if room == 20 and direction == 6:
+        direction = 4
+    if room == 20 and direction == 5:
+        direction = 3
+    if flag[CAT_GONE] == 0 and room == 20 and direction == 4:
+        message = "THE CAT WILL NOT LET YOU"
+        return
+    if room == 2 and loc[KEY] == CARRIED and direction == 3:
+        message = "YOU CANNOT TAKE THE KEY THROUGH"
+        return
+    if room == 7 and flag[MOUSE_FED] == 0:
+        message = "AN ANGRY MOUSE BARS YOUR WAY"
+        return
+    flag[MOVED] = 0
+    for c in EXITS[room]:
+        if flag[MOVED] != 0:
+            break
+        if c == "N" and direction == 1:
+            room -= 6
+            flag[MOVED] = 1
+        elif c == "S" and direction == 2:
+            room += 6
+            flag[MOVED] = 1
+        elif c == "W" and direction == 3:
+            room -= 1
+            flag[MOVED] = 1
+        elif c == "E" and direction == 4:
+            room += 1
+            flag[MOVED] = 1
+    message = "OK"
+    if flag[MOVED] == 0:
+        message = "YOU CANNOT GO THAT WAY"
+    if direction < 1:
+        message = "GO WHERE?"
+
+
+def do_jump():
+    global message
+    message = "ARE YOU PRACTISING FOR THE OLYMPICS?"
+    if flag[ON_TABLE] == 1 and room in (9, 3):
+        message = "IT IS TOO FAR TO JUMP"
+
+
+def do_get():
+    global message
+    if obj == TRAIN:
+        message = verb_word + " THE " + noun_word + " EH? VERY FUNNY!"
+        return
+    if obj > ITEMS:
+        message = "I CANNOT GET THE " + noun_word
+        return
+    if loc[obj] != room:
+        message = "IT IS NOT HERE"
+    if flag[obj] != 0:
+        message = "WHAT " + noun_word + "?"
+    if loc[obj] == CARRIED:
+        message = "YOU ALREADY HAVE IT"
+    if obj > 0 and loc[obj] == room and flag[obj] == 0:
+        loc[obj] = CARRIED
+        message = "YOU HAVE THE " + noun_word
+
+
+def do_put():
+    global message, noun_word
+    if loc_of(obj) < CARRIED:
+        return
+    message = "NOT REALLY!"
+    if obj != KEY:
+        return
+    print("PUT KEY WHERE")
+    noun_word = ask()
+    if noun_word != "":
+        find_noun()
+    if obj == TRAIN or noun_word == "ON " + NOUNS[TRAIN]:
+        message = "WELL DONE!"
+        flag[KEY_ON_TRAIN] = 1
+        loc[KEY] = room
+
+
+def do_open():
+    global message
+    if flag[FLY_RELEASED] == 0 and loc[BOTTLE] == CARRIED:
+        flag[FLY_RELEASED] = 1
+        flag[MOUSE_FED] = 0
+        loc[CHEESE] = 0
+        message = "A LOUDLY BUZZING FLY FLIES OUT"
+    if flag[FLY_RELEASED] == 1 and loc[BOTTLE] == CARRIED and room == 20:
+        flag[CAT_GONE] = 1
+        message += " AND THE CAT CHASES AFTER IT!"
+    if room == 21 and obj == BOX:
+        flag[PAPER_HIDDEN] = 0
+        message = "DUST SETTLES"
+    if obj == VIDEO:
+        do_examine()
+
+
+def do_examine():
+    global message
+    message = "NOTHING OF INTEREST"
+    if obj == VIDEO and room == 12:
+        flag[CASSETTE_HIDDEN] = 0
+        message = "IT IS A MICRO - VCR"
+    if obj == BOX and room == 21:
+        message = "SOMETHING INSIDE"
+    if obj == TERMINAL and room == 24:
+        do_type()
+    if obj == TV and room == 12:
+        message = "IT IS JUST A BOX WITH PHOTO STUCK ON"
+    if obj == BOTTLE:
+        message = "IT CONTAINS A LARGE FLY"
+    if obj == CAT and room == 20 and flag[CAT_GONE] == 0:
+        message = "IT BITES AND SCRATCHES!"
+    if obj == PAPER:
+        do_read()
+    if obj == KEY and loc[KEY] == CARRIED:
+        message = "THE NUMBER '111' IS ENGRAVED ON IT"
+    if obj == REMOTE and loc[REMOTE] == CARRIED:
+        message = "THERE IS A BIG RED BUTTON"
+
+
+def do_read():
+    global message
+    message = "NOTHING OF INTEREST"
+    if obj == PAPER and loc[PAPER] == CARRIED:
+        message = "TERMINAL PASSWORD=" + NOUNS[GROCER]
+
+
+def do_tie():
+    global message, noun_word
+    if obj != THREAD:
+        message = "CANNOT TIE " + noun_word
+        return
+    if loc[THREAD] < CARRIED:
+        return
+    print("TIE THE THREAD TO WHAT")
+    noun_word = ask()
+    if noun_word != "":
+        find_noun()
+    message = "CANNOT TIE IT TO " + noun_word
+    if obj == TREE and room == 9:
+        flag[THREAD_TIED] = 1
+        loc[THREAD] = 0
+        message = "IT IS SECURELY TIED."
+
+
+def do_climb():
+    global message, room, obj
+    if obj == THREAD and flag[THREAD_TIED] == 0:
+        message = "IT IS NOT TIED TO ANYTHING!"
+    if obj == THREAD and room == 9 and flag[THREAD_TIED] == 1:
+        room = 8
+        flag[ON_TABLE] = 0
+        message = "OK"
+        return
+    if obj == THREAD and room == 8 and flag[THREAD_TIED] == 1:
+        room = 9
+        flag[ON_TABLE] = 1
+        message = "OK"
+    if obj == TREE and room == 9:
+        message = "IT IS TOO SMOOTH TO CLIMB"
+    if obj == STOOL and room == 19:    # "down" from the shelf is east, onto the stool
+        obj = 30
+        walk()
+    if obj == STOOL and room == 20:    # "up" from the stool is west, back to the shelf
+        obj = 29
+        walk()
+
+
+def do_point():
+    global message, noun_word
+    if obj != REMOTE or loc[REMOTE] != CARRIED:
+        return
+    print("POINT IT AT WHAT")
+    noun_word = ask()
+    if noun_word != "":
+        find_noun()
+    if obj == MAXIMISER:
+        flag[REMOTE_AIMED] = 1
+    message = "VERY WELL"
+
+
+def do_eat():
+    global message
+    if obj == CHEESE and loc[CHEESE] == CARRIED:
+        loc[CHEESE] = 0
+        message = "MUNCH CHOMP"
+
+
+def do_unlock():
+    global message, time_left
+    at_lock = obj in (TERMINAL, COMPUTER) and room == 24
+    if at_lock and loc[KEY] < CARRIED:
+        message = "*! TAMPER *!"
+        time_left -= 12
+        flag[COUNTDOWN] = 1
+    if at_lock and loc[KEY] == CARRIED:
+        flag[TERMINAL_ON] = 1
+        message = "TERMINAL ACTIVE"
+
+
+def do_leave():
+    global bonus, message
+    if obj == CHEESE and room == 7 and loc[CHEESE] == CARRIED:
+        flag[MOUSE_FED] = 1
+        loc[CHEESE] = 0
+        bonus += 1
+        message = "THE MOUSE RUNS OFF WITH IT."
+    if loc_of(obj) == CARRIED:
+        loc[obj] = room
+        message = "DONE"
+
+
+def do_type():
+    global message
+    if room != 24:
+        message = "NOTHING HERE TO TYPE ON!"
+        return
+    if flag[TERMINAL_ON] == 0:
+        message = "THIS TERMINAL IS NON-ACTIVATED"
+        return
+    message = "THE TERMINAL ECHOES :" + noun_word
+    if obj == GROCER:
+        message = "CODEWORD ACCEPTED"
+        flag[CODE_ACCEPTED] = 1
+    if obj == NUMBER_111:
+        message = "TERMINAL ID"
+
+
+def do_press():
+    global message, bonus
+    if room == 14 and obj == SWITCH and loc[TRAIN] == 22:
+        loc[TRAIN] = 14
+        message = "THE TRAIN CHUGS INTO SIGHT AND STOPS HERE"
+        return
+    if room == 14 and obj == SWITCH and loc[TRAIN] == 14:
+        loc[TRAIN] = 22
+        message = "THE TRAIN CHUGS AWAY AND INTO A TUNNEL"
+    if flag[KEY_ON_TRAIN] == 1:
+        loc[KEY] = loc[TRAIN]
+    if (obj == BUTTON and flag[REMOTE_AIMED] == 1 and loc[REMOTE] == CARRIED
+            and room == 18 and flag[CODE_ACCEPTED] == 1):
+        bonus += 10
+        message = "THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE"
+        flag[WON] = 1
+
+
+def show_score():
+    score = bonus + sum(1 for i in range(1, ITEMS + 1) if loc[i] == CARRIED)
+    print("YOUR SCORE = " + str(score))
+    pause()
+
+
+def pause():
+    if flag[WON] != 0:
+        return
+    print("PRESS RETURN TO CONTINUE")
+    ask()
+
+
+try:
+    play()
+except EOFError:
+    pass
 ```
 
 </details>
+
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
-import java.util.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 
+// Micro Puzzle: a mini text adventure.
+// Arrays are 1-based like the BASIC original (index 0 is unused).
 public class Micropuzzle {
-    private record Room(String name, String description,
-                        Map<String, String> exits,
-                        List<String> items) {}
+    // Verbs, in the order of the BASIC DATA lines
+    static final int INVENTORY = 1, GO = 2, JUMP = 9, GET = 10, TAKE = 11, PUT = 12, OPEN = 13, EXAMINE = 14,
+            READ = 15, TIE = 16, CLIMB = 17, POINT = 18, EAT = 19, UNLOCK = 20, LEAVE = 21,
+            TYPE = 22, PRESS = 23, SCORE = 24, UNKNOWN = 25;
 
-    public static void main(String[] args) {
-        Map<String, Room> rooms = buildWorld();
-        Set<String> inventory = new HashSet<>();
-        String current = "cell";
-        boolean airlockUnlocked = false;
-        Scanner scanner = new Scanner(System.in);
+    // Nouns 1-8 are the objects you can carry, the rest are things you can only look at or use
+    static final int KEY = 1, CASSETTE = 2, CHEESE = 3, PAPER = 4, THREAD = 5, REMOTE = 6, BOTTLE = 7, TRAIN = 8,
+            CAT = 9, SWITCH = 11, TREE = 13, VIDEO = 16, COMPUTER = 17, GROCER = 18, TERMINAL = 19,
+            NUMBER_111 = 20, BUTTON = 21, MAXIMISER = 22, TV = 23, BOX = 24, STOOL = 31;
 
-        while (true) {
-            Room room = rooms.get(current);
-            System.out.printf("%n%s%n%s%n", room.name(), room.description());
-            if (!room.items().isEmpty()) {
-                System.out.println("You see: " + String.join(", ", room.items()));
-            }
-            if (!room.exits().isEmpty()) {
-                System.out.println("Exits: " + String.join(", ", room.exits().keySet()));
-            }
+    // Flags (F in the BASIC listing). Flags 1-8 hide the object with the same number.
+    static final int CASSETTE_HIDDEN = 2, MOUSE_FED = 3, PAPER_HIDDEN = 4, THREAD_TIED = 5, REMOTE_AIMED = 6,
+            CAT_GONE = 9, ON_TABLE = 10, FLY_RELEASED = 11, TERMINAL_ON = 12, MOVED = 13, WON = 14,
+            KEY_ON_TRAIN = 15, COUNTDOWN = 16, CODE_ACCEPTED = 17;
 
-            System.out.print("Command (two words): ");
-            String[] parts = scanner.nextLine().trim().toUpperCase().split("\\s+");
-            if (parts.length == 0 || parts[0].isEmpty()) {
-                continue;
-            }
-            String verb = parts[0];
-            String noun = parts.length > 1 ? parts[1] : "";
+    static final int ITEMS = 8, CARRIED = 25;
 
-            switch (verb) {
-                case "LOOK" -> {}
-                case "GO" -> {
-                    String exit = room.exits().get(noun);
-                    if (exit == null) {
-                        System.out.println("You can't go that way.");
-                    } else if (exit.equals("docks") && !airlockUnlocked) {
-                        System.out.println("The door stays locked.");
-                    } else {
-                        current = exit;
-                    }
-                }
-                case "TAKE" -> {
-                    noun = noun.toLowerCase();
-                    if (room.items().remove(noun)) {
-                        inventory.add(noun);
-                        System.out.println("Taken.");
-                    } else {
-                        System.out.println("There isn't one here.");
-                    }
-                }
-                case "DROP" -> {
-                    noun = noun.toLowerCase();
-                    if (inventory.remove(noun)) {
-                        room.items().add(noun);
-                        System.out.println("Dropped.");
-                    } else {
-                        System.out.println("You're not carrying that.");
-                    }
-                }
-                case "USE" -> {
-                    noun = noun.toLowerCase();
-                    if (noun.equals("key") && current.equals("corridor") && inventory.contains("key")) {
-                        System.out.println("You unlock the locker and find a deck card.");
-                        room.items().add("card");
-                    } else if (noun.equals("card") && current.equals("airlock") && inventory.contains("card")) {
-                        airlockUnlocked = true;
-                        System.out.println("The reader beeps. The airlock opens.");
-                    } else if (noun.equals("card") && current.equals("docks") && airlockUnlocked) {
-                        System.out.println("The pod accepts the card. You escape!\nFREEDOM!");
-                        return;
-                    } else {
-                        System.out.println("Nothing happens.");
-                    }
-                }
-                case "INVENTORY" -> {
-                    if (inventory.isEmpty()) {
-                        System.out.println("Carrying nothing.");
-                    } else {
-                        System.out.println("Carrying: " + String.join(", ", inventory));
-                    }
-                }
-                default -> System.out.println("That doesn't work.");
-            }
+    static final String[] ROOMS = {
+        "",
+        "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE",
+        "AT A MOUSEHOLE IN A CORNER OF THE ROOM",
+        "ON THE EDGE OF A HIGH TABLE",
+        "AT THE BACK OF A HALLWAY",
+        "IN A STORAGE ROOM",
+        "IN THE KITCHEN",
+        "FURTHER DOWN A DARK SMELLY TUNNEL",
+        "BY A RAILWAY SIDING",
+        "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE",
+        "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE",
+        "IN A YELLOW FRONT ROOM",
+        "BY A TV SET AND A RECORDER",
+        "AT THE END OF A DARK TUNNEL",
+        "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS",
+        "ALONGSIDE THE WINDING TRACK",
+        "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL",
+        "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS",
+        "STANDING ON THE MAXIMISER PAD",
+        "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY",
+        "ON A SHORT STEP STOOL",
+        "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS",
+        "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES",
+        "AT THE BASE OF A SWIVEL CHIAR",
+        "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK",
+    };
+
+    // The rooms form a grid, six per row. These letters say which ways out each room has.
+    static final String[] EXITS = {
+        "", "SE", "SW", "SE", "SWE", "WE", "SW", "NS", "NS", "NE", "NW", "EW", "NW",
+        "NS", "NE", "EW", "W", "S", "S", "NED", "EWUD", "EW", "EW", "NEW", "NW",
+    };
+
+    static final String[] VERBS = {
+        "", "I", "GO", "N", "S", "W", "E", "U", "D", "JUMP", "GET", "TAKE", "PUT", "OPEN",
+        "EXAMINE", "READ", "TIE", "CLIMB", "POINT", "EAT", "UNLOCK", "LEAVE", "TYPE", "PRESS", "SCORE",
+    };
+
+    static final String[] NOUNS = {
+        "", "KEY", "CASSETTE", "CHEESE", "PAPER", "THREAD", "REMOTE-CONTROL", "BOTTLE", "TRAIN", "CAT",
+        "DOOR", "SWITCH", "TUNNEL", "TREE", "HOLE", "MOUSE", "VIDEO", "COMPUTER", "GROCER", "TERMINAL",
+        "111", "BUTTON", "MAXIMISER", "TV", "BOX", "NORTH", "SOUTH", "WEST", "EAST", "UP", "DOWN", "STOOL",
+    };
+
+    // L: room of each object, 25 = carried, 0 = gone. Each object starts in its own room.
+    static final int[] loc = {0, 16, 12, 3, 21, 5, 17, 19, 14};
+    static final int[] flag = new int[18];          // F
+
+    static int room = 11, bonus = 8, timeLeft = 100;
+    static String message = "YOU AWAKEN..";
+    static String verbWord = "", nounWord = "";
+    static int verb, obj;
+    static BufferedReader in;
+
+    static class EndOfInput extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    // BASIC string functions (1-based, forgiving about the length)
+    static String mid(String s, int start, int len) {
+        if (start < 1 || start > s.length()) return "";
+        return s.substring(start - 1, Math.min(s.length(), start - 1 + len));
+    }
+
+    static String left(String s, int n) {
+        return n <= 0 ? "" : s.substring(0, Math.min(n, s.length()));
+    }
+
+    static String right(String s, int n) {
+        return n <= 0 ? "" : s.substring(s.length() - Math.min(n, s.length()));
+    }
+
+    // Objects outside 1-8 are never carried (the original would stop with a subscript error)
+    static int locOf(int o) {
+        return o >= 0 && o <= ITEMS ? loc[o] : 0;
+    }
+
+    static String ask() {
+        System.out.print("> ");
+        System.out.flush();
+        try {
+            String line = in.readLine();
+            if (line == null) throw new EndOfInput();
+            return line.toUpperCase();
+        } catch (IOException e) {
+            throw new EndOfInput();
         }
     }
 
-    private static Map<String, Room> buildWorld() {
-        Map<String, Room> rooms = new HashMap<>();
-        rooms.put("cell", new Room(
-            "Holding Cell",
-            "Bare walls, flickering light, a locked door to the north.",
-            Map.of("N", "corridor"),
-            new ArrayList<>()));
-        rooms.put("corridor", new Room(
-            "Guarded Corridor",
-            "A nervous robot snores beside a steel locker.",
-            new HashMap<>(Map.of("S", "cell", "E", "lab")),
-            new ArrayList<>(List.of("card"))));
-        rooms.put("lab", new Room(
-            "Research Lab",
-            "Smashed glass and broken jars. A warning light flashes east.",
-            new HashMap<>(Map.of("W", "corridor", "E", "airlock")),
-            new ArrayList<>(List.of("key"))));
-        rooms.put("airlock", new Room(
-            "Airlock",
-            "A heavy door blocks the escape pods. A reader awaits a card.",
-            new HashMap<>(Map.of("W", "lab", "E", "docks")),
-            new ArrayList<>()));
-        rooms.put("docks", new Room(
-            "Docks",
-            "Beyond the transparent hull lies space and freedom.",
-            new HashMap<>(),
-            new ArrayList<>()));
-        return rooms;
+    public static void main(String[] args) {
+        in = new BufferedReader(new InputStreamReader(System.in));
+        flag[ON_TABLE] = 1;
+        flag[PAPER_HIDDEN] = 1;
+        flag[CASSETTE_HIDDEN] = 1;
+        try {
+            play();
+        } catch (EndOfInput e) {
+            // No more input: stop quietly
+        }
+        System.out.flush();
+    }
+
+    static void play() {
+        do {
+            showRoom();
+            parseCommand(ask());
+            timeLeft--;
+            if (verb > 14) runLateVerb(); else runEarlyVerb();
+        } while (flag[WON] == 0 && timeLeft > 0);
+
+        if (timeLeft < 1) message = "YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!";
+        System.out.println(message);
+        System.out.println("GAME OVER");
+        if (timeLeft > 0) showScore();
+    }
+
+    static void showRoom() {
+        System.out.print("\033[2J\033[H");
+        System.out.println("MICRO PUZZLE");
+        System.out.println("============");
+        System.out.println("YOU ARE " + ROOMS[room]);
+        if (room == 20 && flag[CAT_GONE] == 0) System.out.println("YOU ARE CONFRONTED BY A LARGE CAT");
+        for (int i = 1; i <= ITEMS; i++)
+            if (loc[i] == room && flag[i] == 0) System.out.println("THERE IS A " + NOUNS[i] + " HERE.");
+        System.out.println();
+        System.out.print("YOU CAN GO ");
+        for (char c : EXITS[room].toCharArray()) System.out.print(c + ",");
+        System.out.println();
+        System.out.println("------------------");
+        System.out.println(message);
+        message = "WHAT?";
+        if (flag[COUNTDOWN] == 1) System.out.println("SELF DESTRUCT COUNTDOWN AT :" + timeLeft);
+        System.out.println("WHAT WILL YOU DO NOW");
+    }
+
+    // Lines 180-330: split into two words and look them up
+    static void parseCommand(String q) {
+        verbWord = "";
+        nounWord = "";
+        verb = 0;
+        obj = 0;
+        int li = q.length();
+        for (int i = 1; i <= li; i++) {
+            if (mid(q, i, 1).equals(" ") && verbWord.isEmpty()) verbWord = left(q, i - 1);
+            if (!mid(q, i + 1, 1).equals(" ") && !verbWord.isEmpty()) {
+                nounWord = right(q, li - i);
+                i = li;
+            }
+        }
+        if (nounWord.isEmpty()) verbWord = q;
+        for (int i = 1; i < VERBS.length; i++)
+            if (verbWord.equals(VERBS[i])) verb = i;
+        findNoun();
+        if (verb == 0) verb = UNKNOWN;
+        if (!nounWord.isEmpty() && obj == 0) message = "THAT IS SILLY";
+        if (nounWord.isEmpty()) message = "I NEED TWO WORDS";
+        if (verb > SCORE && obj > 0) message = "YOU CAN'T " + q;
+        if (verb > SCORE && obj == 0) message = "YOU DO NOT MAKE SENSE";
+        if (verb < SCORE && obj > 0 && obj <= ITEMS) message = "YOU DO NOT HAVE " + nounWord;
+    }
+
+    // Lines 440-470: is the second word a known noun?
+    static void findNoun() {
+        for (int i = 1; i < NOUNS.length; i++)
+            if (nounWord.equals(NOUNS[i])) obj = i;
+    }
+
+    static void runEarlyVerb() {
+        if (verb == INVENTORY) showInventory();
+        else if (verb >= GO && verb <= 8) walk();
+        else if (verb == JUMP) doJump();
+        else if (verb == GET || verb == TAKE) doGet();
+        else if (verb == PUT) doPut();
+        else if (verb == OPEN) doOpen();
+        else if (verb == EXAMINE) doExamine();
+    }
+
+    static void runLateVerb() {
+        switch (verb) {
+            case READ -> doRead();
+            case TIE -> doTie();
+            case CLIMB -> doClimb();
+            case POINT -> doPoint();
+            case EAT -> doEat();
+            case UNLOCK -> doUnlock();
+            case LEAVE -> doLeave();
+            case TYPE -> doType();
+            case PRESS -> doPress();
+            case SCORE -> showScore();
+            default -> { }
+        }
+    }
+
+    static void showInventory() {
+        System.out.println("YOU ARE CARRYING:");
+        for (int i = 1; i <= ITEMS; i++)
+            if (loc[i] == CARRIED) System.out.print(NOUNS[i] + ",");
+        message = "";
+        System.out.println();
+        pause();
+    }
+
+    static void walk() {
+        int dir = 0;
+        if (obj == 0) dir = verb - 2;
+        if (obj > 24) dir = obj - 24;
+        if (room == 19 && dir == 6) dir = 4;
+        if (room == 20 && dir == 6) dir = 4;
+        if (room == 20 && dir == 5) dir = 3;
+        if (flag[CAT_GONE] == 0 && room == 20 && dir == 4) { message = "THE CAT WILL NOT LET YOU"; return; }
+        if (room == 2 && loc[KEY] == CARRIED && dir == 3) { message = "YOU CANNOT TAKE THE KEY THROUGH"; return; }
+        if (room == 7 && flag[MOUSE_FED] == 0) { message = "AN ANGRY MOUSE BARS YOUR WAY"; return; }
+        flag[MOVED] = 0;
+        for (char c : EXITS[room].toCharArray()) {
+            if (flag[MOVED] != 0) break;
+            if (c == 'N' && dir == 1) { room -= 6; flag[MOVED] = 1; }
+            else if (c == 'S' && dir == 2) { room += 6; flag[MOVED] = 1; }
+            else if (c == 'W' && dir == 3) { room -= 1; flag[MOVED] = 1; }
+            else if (c == 'E' && dir == 4) { room += 1; flag[MOVED] = 1; }
+        }
+        message = "OK";
+        if (flag[MOVED] == 0) message = "YOU CANNOT GO THAT WAY";
+        if (dir < 1) message = "GO WHERE?";
+    }
+
+    static void doJump() {
+        message = "ARE YOU PRACTISING FOR THE OLYMPICS?";
+        if (flag[ON_TABLE] == 1 && (room == 9 || room == 3)) message = "IT IS TOO FAR TO JUMP";
+    }
+
+    static void doGet() {
+        if (obj == TRAIN) { message = verbWord + " THE " + nounWord + " EH? VERY FUNNY!"; return; }
+        if (obj > ITEMS) { message = "I CANNOT GET THE " + nounWord; return; }
+        if (loc[obj] != room) message = "IT IS NOT HERE";
+        if (flag[obj] != 0) message = "WHAT " + nounWord + "?";
+        if (loc[obj] == CARRIED) message = "YOU ALREADY HAVE IT";
+        if (obj > 0 && loc[obj] == room && flag[obj] == 0) { loc[obj] = CARRIED; message = "YOU HAVE THE " + nounWord; }
+    }
+
+    static void doPut() {
+        if (locOf(obj) < CARRIED) return;
+        message = "NOT REALLY!";
+        if (obj != KEY) return;
+        System.out.println("PUT KEY WHERE");
+        nounWord = ask();
+        if (!nounWord.isEmpty()) findNoun();
+        if (obj == TRAIN || nounWord.equals("ON " + NOUNS[TRAIN])) {
+            message = "WELL DONE!";
+            flag[KEY_ON_TRAIN] = 1;
+            loc[KEY] = room;
+        }
+    }
+
+    static void doOpen() {
+        if (flag[FLY_RELEASED] == 0 && loc[BOTTLE] == CARRIED) {
+            flag[FLY_RELEASED] = 1;
+            flag[MOUSE_FED] = 0;
+            loc[CHEESE] = 0;
+            message = "A LOUDLY BUZZING FLY FLIES OUT";
+        }
+        if (flag[FLY_RELEASED] == 1 && loc[BOTTLE] == CARRIED && room == 20) {
+            flag[CAT_GONE] = 1;
+            message += " AND THE CAT CHASES AFTER IT!";
+        }
+        if (room == 21 && obj == BOX) { flag[PAPER_HIDDEN] = 0; message = "DUST SETTLES"; }
+        if (obj == VIDEO) doExamine();
+    }
+
+    static void doExamine() {
+        message = "NOTHING OF INTEREST";
+        if (obj == VIDEO && room == 12) { flag[CASSETTE_HIDDEN] = 0; message = "IT IS A MICRO - VCR"; }
+        if (obj == BOX && room == 21) message = "SOMETHING INSIDE";
+        if (obj == TERMINAL && room == 24) doType();
+        if (obj == TV && room == 12) message = "IT IS JUST A BOX WITH PHOTO STUCK ON";
+        if (obj == BOTTLE) message = "IT CONTAINS A LARGE FLY";
+        if (obj == CAT && room == 20 && flag[CAT_GONE] == 0) message = "IT BITES AND SCRATCHES!";
+        if (obj == PAPER) doRead();
+        if (obj == KEY && loc[KEY] == CARRIED) message = "THE NUMBER '111' IS ENGRAVED ON IT";
+        if (obj == REMOTE && loc[REMOTE] == CARRIED) message = "THERE IS A BIG RED BUTTON";
+    }
+
+    static void doRead() {
+        message = "NOTHING OF INTEREST";
+        if (obj == PAPER && loc[PAPER] == CARRIED) message = "TERMINAL PASSWORD=" + NOUNS[GROCER];
+    }
+
+    static void doTie() {
+        if (obj != THREAD) { message = "CANNOT TIE " + nounWord; return; }
+        if (loc[THREAD] < CARRIED) return;
+        System.out.println("TIE THE THREAD TO WHAT");
+        nounWord = ask();
+        if (!nounWord.isEmpty()) findNoun();
+        message = "CANNOT TIE IT TO " + nounWord;
+        if (obj == TREE && room == 9) {
+            flag[THREAD_TIED] = 1;
+            loc[THREAD] = 0;
+            message = "IT IS SECURELY TIED.";
+        }
+    }
+
+    static void doClimb() {
+        if (obj == THREAD && flag[THREAD_TIED] == 0) message = "IT IS NOT TIED TO ANYTHING!";
+        if (obj == THREAD && room == 9 && flag[THREAD_TIED] == 1) { room = 8; flag[ON_TABLE] = 0; message = "OK"; return; }
+        if (obj == THREAD && room == 8 && flag[THREAD_TIED] == 1) { room = 9; flag[ON_TABLE] = 1; message = "OK"; }
+        if (obj == TREE && room == 9) message = "IT IS TOO SMOOTH TO CLIMB";
+        if (obj == STOOL && room == 19) { obj = 30; walk(); }   // "down" from the shelf is east, onto the stool
+        if (obj == STOOL && room == 20) { obj = 29; walk(); }   // "up" from the stool is west, back to the shelf
+    }
+
+    static void doPoint() {
+        if (obj != REMOTE || loc[REMOTE] != CARRIED) return;
+        System.out.println("POINT IT AT WHAT");
+        nounWord = ask();
+        if (!nounWord.isEmpty()) findNoun();
+        if (obj == MAXIMISER) flag[REMOTE_AIMED] = 1;
+        message = "VERY WELL";
+    }
+
+    static void doEat() {
+        if (obj == CHEESE && loc[CHEESE] == CARRIED) { loc[CHEESE] = 0; message = "MUNCH CHOMP"; }
+    }
+
+    static void doUnlock() {
+        boolean atLock = (obj == TERMINAL || obj == COMPUTER) && room == 24;
+        if (atLock && loc[KEY] < CARRIED) {
+            message = "*! TAMPER *!";
+            timeLeft -= 12;
+            flag[COUNTDOWN] = 1;
+        }
+        if (atLock && loc[KEY] == CARRIED) { flag[TERMINAL_ON] = 1; message = "TERMINAL ACTIVE"; }
+    }
+
+    static void doLeave() {
+        if (obj == CHEESE && room == 7 && loc[CHEESE] == CARRIED) {
+            flag[MOUSE_FED] = 1;
+            loc[CHEESE] = 0;
+            bonus++;
+            message = "THE MOUSE RUNS OFF WITH IT.";
+        }
+        if (locOf(obj) == CARRIED) { loc[obj] = room; message = "DONE"; }
+    }
+
+    static void doType() {
+        if (room != 24) { message = "NOTHING HERE TO TYPE ON!"; return; }
+        if (flag[TERMINAL_ON] == 0) { message = "THIS TERMINAL IS NON-ACTIVATED"; return; }
+        message = "THE TERMINAL ECHOES :" + nounWord;
+        if (obj == GROCER) { message = "CODEWORD ACCEPTED"; flag[CODE_ACCEPTED] = 1; }
+        if (obj == NUMBER_111) message = "TERMINAL ID";
+    }
+
+    static void doPress() {
+        if (room == 14 && obj == SWITCH && loc[TRAIN] == 22) {
+            loc[TRAIN] = 14;
+            message = "THE TRAIN CHUGS INTO SIGHT AND STOPS HERE";
+            return;
+        }
+        if (room == 14 && obj == SWITCH && loc[TRAIN] == 14) {
+            loc[TRAIN] = 22;
+            message = "THE TRAIN CHUGS AWAY AND INTO A TUNNEL";
+        }
+        if (flag[KEY_ON_TRAIN] == 1) loc[KEY] = loc[TRAIN];
+        if (obj == BUTTON && flag[REMOTE_AIMED] == 1 && loc[REMOTE] == CARRIED && room == 18 && flag[CODE_ACCEPTED] == 1) {
+            bonus += 10;
+            message = "THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE";
+            flag[WON] = 1;
+        }
+    }
+
+    static void showScore() {
+        int score = bonus;
+        for (int i = 1; i <= ITEMS; i++)
+            if (loc[i] == CARRIED) score++;
+        System.out.println("YOUR SCORE = " + score);
+        pause();
+    }
+
+    static void pause() {
+        if (flag[WON] != 0) return;
+        System.out.println("PRESS RETURN TO CONTINUE");
+        ask();
     }
 }
 ```
 
 </details>
+
+<details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`.
+
+#### Main.java
+
+```java
+public class Main {
+    // Run it with: javac *.java && java Main
+    public static void main(String[] args) {
+        new Game(new World(), new Terminal(new ConsoleInput(), System.out)).run();
+    }
+}
+```
+
+#### Game.java
+
+```java
+// The game loop: show the room, listen, act, and count down the time
+class Game {
+    private final World world;
+    private final Terminal terminal;
+    private final Looking looking;
+    private final CommandRunner runner;
+
+    Game(World world, Terminal terminal) {
+        this.world = world;
+        this.terminal = terminal;
+
+        Devices devices = new Devices(world, terminal);
+        this.looking = new Looking(world, terminal, devices);
+        Handling handling = new Handling(world, terminal, looking);
+        this.runner = new CommandRunner(new Movement(world), handling, looking, devices);
+    }
+
+    void run() {
+        try {
+            play();
+        } catch (EndOfInputException e) {
+            // No more input: stop quietly
+        }
+    }
+
+    private void play() {
+        do {
+            RoomView.show(world, terminal);
+            Command command = Parser.parse(terminal.ask());
+            if (command.complaint() != null) world.message = command.complaint();
+            world.timeLeft--;
+            runner.run(command);
+        } while (!world.won && world.timeLeft > 0);
+
+        if (world.timeLeft < 1) world.message = "YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!";
+        terminal.writeLine(world.message);
+        terminal.writeLine("GAME OVER");
+        if (world.timeLeft > 0) looking.showScore();
+    }
+}
+```
+
+#### Terminal.java
+
+```java
+import java.io.PrintStream;
+
+// Everything the game says and asks goes through here
+class Terminal {
+    private final PlayerInput input;
+    private final PrintStream output;
+
+    Terminal(PlayerInput input, PrintStream output) {
+        this.input = input;
+        this.output = output;
+    }
+
+    void write(String text) {
+        output.print(text);
+    }
+
+    void writeLine(String text) {
+        output.println(text);
+    }
+
+    void writeLine() {
+        output.println();
+    }
+
+    void clear() {
+        output.print("\033[2J\033[H");
+    }
+
+    // The BASIC game only understands capital letters, so we shout the player's words for them
+    String ask() {
+        output.print("> ");
+        output.flush();
+        return input.readLine().orElseThrow(EndOfInputException::new).toUpperCase();
+    }
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+interface PlayerInput {
+    // Empty when there is no more input
+    Optional<String> readLine();
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.Optional;
+
+class ConsoleInput implements PlayerInput {
+    private final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+
+    @Override
+    public Optional<String> readLine() {
+        try {
+            return Optional.ofNullable(reader.readLine());
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+}
+```
+
+#### EndOfInputException.java
+
+```java
+// Thrown when the player's input runs out, so the game can stop quietly
+class EndOfInputException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+}
+```
+
+#### Parser.java
+
+```java
+// Lines 180-330 of the BASIC program: split the line into two words and look them up
+final class Parser {
+    private Parser() {
+    }
+
+    static Command parse(String line) {
+        String verbWord = "";
+        String nounWord = "";
+        int length = line.length();
+        for (int i = 1; i <= length; i++) {
+            if (Text.mid(line, i, 1).equals(" ") && verbWord.isEmpty()) verbWord = Text.left(line, i - 1);
+            if (!Text.mid(line, i + 1, 1).equals(" ") && !verbWord.isEmpty()) {
+                nounWord = Text.right(line, length - i);
+                i = length;
+            }
+        }
+        if (nounWord.isEmpty()) verbWord = line;
+
+        Verb verb = Vocabulary.findVerb(verbWord);
+        Noun noun = Vocabulary.findNoun(nounWord);
+
+        String complaint = null;
+        if (!nounWord.isEmpty() && noun == Noun.NONE) complaint = "THAT IS SILLY";
+        if (nounWord.isEmpty()) complaint = "I NEED TWO WORDS";
+        if (verb == Verb.UNKNOWN && noun != Noun.NONE) complaint = "YOU CAN'T " + line;
+        if (verb == Verb.UNKNOWN && noun == Noun.NONE) complaint = "YOU DO NOT MAKE SENSE";
+        if (verb != Verb.UNKNOWN && verb != Verb.SCORE && noun != Noun.NONE && noun.compareTo(Noun.TRAIN) <= 0)
+            complaint = "YOU DO NOT HAVE " + nounWord;
+
+        return new Command(line, verbWord, nounWord, verb, noun, complaint);
+    }
+}
+```
+
+#### Command.java
+
+```java
+// What the player typed, split into two words.
+// The complaint is what the game says if it did not get the command, or null.
+record Command(String line, String verbWord, String nounWord, Verb verb, Noun noun, String complaint) {
+}
+```
+
+#### Vocabulary.java
+
+```java
+// The words the game understands
+final class Vocabulary {
+    private static final String[] VERB_WORDS = {
+        "I", "GO", "N", "S", "W", "E", "U", "D", "JUMP", "GET", "TAKE", "PUT", "OPEN",
+        "EXAMINE", "READ", "TIE", "CLIMB", "POINT", "EAT", "UNLOCK", "LEAVE", "TYPE", "PRESS", "SCORE",
+    };
+
+    private static final String[] NOUN_WORDS = {
+        "KEY", "CASSETTE", "CHEESE", "PAPER", "THREAD", "REMOTE-CONTROL", "BOTTLE", "TRAIN", "CAT",
+        "DOOR", "SWITCH", "TUNNEL", "TREE", "HOLE", "MOUSE", "VIDEO", "COMPUTER", "GROCER", "TERMINAL",
+        "111", "BUTTON", "MAXIMISER", "TV", "BOX", "NORTH", "SOUTH", "WEST", "EAST", "UP", "DOWN", "STOOL",
+    };
+
+    private Vocabulary() {
+    }
+
+    static Verb findVerb(String word) {
+        Verb found = Verb.UNKNOWN;
+        for (int i = 0; i < VERB_WORDS.length; i++)
+            if (word.equals(VERB_WORDS[i])) found = Verb.values()[i + 1];
+        return found;
+    }
+
+    static Noun findNoun(String word) {
+        Noun found = Noun.NONE;
+        for (int i = 0; i < NOUN_WORDS.length; i++)
+            if (word.equals(NOUN_WORDS[i])) found = Noun.values()[i + 1];
+        return found;
+    }
+
+    // The noun the player typed in answer to a question, or the old one if the answer is not a noun
+    static Noun findNoun(String word, Noun fallback) {
+        Noun found = findNoun(word);
+        return found == Noun.NONE ? fallback : found;
+    }
+
+    static String nameOf(Noun noun) {
+        return NOUN_WORDS[noun.ordinal() - 1];
+    }
+}
+```
+
+#### Verb.java
+
+```java
+// The order follows the verbs in the BASIC DATA lines
+enum Verb {
+    NONE, INVENTORY, GO, NORTH, SOUTH, WEST, EAST, UP, DOWN, JUMP, GET, TAKE, PUT, OPEN,
+    EXAMINE, READ, TIE, CLIMB, POINT, EAT, UNLOCK, LEAVE, TYPE, PRESS, SCORE, UNKNOWN
+}
+```
+
+#### Noun.java
+
+```java
+// The order follows the nouns in the BASIC DATA lines.
+// KEY to BOTTLE (and the train) are things you can carry, NORTH to DOWN are directions.
+enum Noun {
+    NONE, KEY, CASSETTE, CHEESE, PAPER, THREAD, REMOTE, BOTTLE, TRAIN, CAT, DOOR, SWITCH, TUNNEL, TREE, HOLE,
+    MOUSE, VIDEO, COMPUTER, GROCER, TERMINAL, NUMBER_111, BUTTON, MAXIMISER, TV, BOX,
+    NORTH, SOUTH, WEST, EAST, UP, DOWN, STOOL
+}
+```
+
+#### Direction.java
+
+```java
+enum Direction {
+    NONE, NORTH, SOUTH, WEST, EAST, UP, DOWN,
+    NOWHERE // What GO STOOL asks for: the stool is a noun, but not a direction
+}
+```
+
+#### Text.java
+
+```java
+// BASIC's MID$, LEFT$ and RIGHT$: counting from 1, and forgiving about the length
+final class Text {
+    private Text() {
+    }
+
+    static String mid(String s, int start, int length) {
+        if (start < 1 || start > s.length()) return "";
+        return s.substring(start - 1, Math.min(s.length(), start - 1 + length));
+    }
+
+    static String left(String s, int count) {
+        return count <= 0 ? "" : s.substring(0, Math.min(count, s.length()));
+    }
+
+    static String right(String s, int count) {
+        return count <= 0 ? "" : s.substring(s.length() - Math.min(count, s.length()));
+    }
+}
+```
+
+#### Map.java
+
+```java
+// Twenty-four rooms in a grid, six to a row. North is one row up (minus 6), east is the next room (plus 1).
+final class Map {
+    static final int START = 11;
+
+    private static final String[] DESCRIPTIONS = {
+        "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE",
+        "AT A MOUSEHOLE IN A CORNER OF THE ROOM",
+        "ON THE EDGE OF A HIGH TABLE",
+        "AT THE BACK OF A HALLWAY",
+        "IN A STORAGE ROOM",
+        "IN THE KITCHEN",
+        "FURTHER DOWN A DARK SMELLY TUNNEL",
+        "BY A RAILWAY SIDING",
+        "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE",
+        "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE",
+        "IN A YELLOW FRONT ROOM",
+        "BY A TV SET AND A RECORDER",
+        "AT THE END OF A DARK TUNNEL",
+        "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS",
+        "ALONGSIDE THE WINDING TRACK",
+        "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL",
+        "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS",
+        "STANDING ON THE MAXIMISER PAD",
+        "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY",
+        "ON A SHORT STEP STOOL",
+        "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS",
+        "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES",
+        "AT THE BASE OF A SWIVEL CHIAR",
+        "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK",
+    };
+
+    // The letters say which ways out each room has
+    private static final String[] EXITS = {
+        "SE", "SW", "SE", "SWE", "WE", "SW", "NS", "NS", "NE", "NW", "EW", "NW",
+        "NS", "NE", "EW", "W", "S", "S", "NED", "EWUD", "EW", "EW", "NEW", "NW",
+    };
+
+    private Map() {
+    }
+
+    static String describe(int room) {
+        return DESCRIPTIONS[room - 1];
+    }
+
+    static String exitsOf(int room) {
+        return EXITS[room - 1];
+    }
+
+    // The room you end up in, or 0 if there is no way out in that direction
+    static int step(int room, Direction direction) {
+        for (char exit : exitsOf(room).toCharArray()) {
+            if (exit == 'N' && direction == Direction.NORTH) return room - 6;
+            if (exit == 'S' && direction == Direction.SOUTH) return room + 6;
+            if (exit == 'W' && direction == Direction.WEST) return room - 1;
+            if (exit == 'E' && direction == Direction.EAST) return room + 1;
+        }
+        return 0;
+    }
+}
+```
+
+#### Item.java
+
+```java
+// Something you can find, carry and drop
+class Item {
+    static final int CARRIED = 25;
+    static final int GONE = 0;
+
+    final String name;
+    int location;
+    boolean hidden;
+
+    Item(String name, int location, boolean hidden) {
+        this.name = name;
+        this.location = location;
+        this.hidden = hidden;
+    }
+
+    Item(String name, int location) {
+        this(name, location, false);
+    }
+
+    boolean isCarried() {
+        return location == CARRIED;
+    }
+}
+```
+
+#### World.java
+
+```java
+// Everything that can change during the game
+class World {
+    // Index 0 is "nothing": what the BASIC arrays give you for a word that is not an object
+    final Item[] items = {
+        new Item("", Item.GONE),
+        new Item("KEY", 16),
+        new Item("CASSETTE", 12, true),
+        new Item("CHEESE", 3),
+        new Item("PAPER", 21, true),
+        new Item("THREAD", 5),
+        new Item("REMOTE-CONTROL", 17),
+        new Item("BOTTLE", 19),
+        new Item("TRAIN", 14),
+    };
+
+    int room = Map.START;
+    int bonus = 8;
+    int timeLeft = 100;
+    String message = "YOU AWAKEN..";
+
+    boolean onTable = true;
+    boolean catGone;
+    boolean flyReleased;
+    boolean terminalOn;
+    boolean keyOnTrain;
+    boolean countdown;
+    boolean codeAccepted;
+    boolean won;
+
+    Item key() { return items[Noun.KEY.ordinal()]; }
+    Item cassette() { return items[Noun.CASSETTE.ordinal()]; }
+    Item cheese() { return items[Noun.CHEESE.ordinal()]; }
+    Item paper() { return items[Noun.PAPER.ordinal()]; }
+    Item thread() { return items[Noun.THREAD.ordinal()]; }
+    Item remote() { return items[Noun.REMOTE.ordinal()]; }
+    Item bottle() { return items[Noun.BOTTLE.ordinal()]; }
+    Item train() { return items[Noun.TRAIN.ordinal()]; }
+
+    // The BASIC program reuses the flag that hides an object to also mean something else:
+    // a hidden cheese is a fed mouse, a hidden thread is a tied thread and a hidden remote is an aimed remote.
+    boolean mouseFed() { return cheese().hidden; }
+    void setMouseFed(boolean fed) { cheese().hidden = fed; }
+    boolean threadTied() { return thread().hidden; }
+    void setThreadTied(boolean tied) { thread().hidden = tied; }
+    boolean remoteAimed() { return remote().hidden; }
+    void setRemoteAimed(boolean aimed) { remote().hidden = aimed; }
+
+    Item itemFor(Noun noun) {
+        boolean carryable = noun.compareTo(Noun.KEY) >= 0 && noun.compareTo(Noun.TRAIN) <= 0;
+        return carryable ? items[noun.ordinal()] : items[0];
+    }
+}
+```
+
+#### RoomView.java
+
+```java
+// Draws the screen the player sees before each command
+final class RoomView {
+    private RoomView() {
+    }
+
+    static void show(World world, Terminal terminal) {
+        terminal.clear();
+        terminal.writeLine("MICRO PUZZLE");
+        terminal.writeLine("============");
+        terminal.writeLine("YOU ARE " + Map.describe(world.room));
+        if (world.room == 20 && !world.catGone) terminal.writeLine("YOU ARE CONFRONTED BY A LARGE CAT");
+        for (int i = 1; i < world.items.length; i++) {
+            Item item = world.items[i];
+            if (item.location == world.room && !item.hidden) terminal.writeLine("THERE IS A " + item.name + " HERE.");
+        }
+        terminal.writeLine();
+        terminal.write("YOU CAN GO ");
+        for (char exit : Map.exitsOf(world.room).toCharArray()) terminal.write(exit + ",");
+        terminal.writeLine();
+        terminal.writeLine("------------------");
+        terminal.writeLine(world.message);
+        world.message = "WHAT?";
+        if (world.countdown) terminal.writeLine("SELF DESTRUCT COUNTDOWN AT :" + world.timeLeft);
+        terminal.writeLine("WHAT WILL YOU DO NOW");
+    }
+}
+```
+
+#### CommandRunner.java
+
+```java
+// Sends each command to the class that knows how to do it
+class CommandRunner {
+    private final Movement movement;
+    private final Handling handling;
+    private final Looking looking;
+    private final Devices devices;
+
+    CommandRunner(Movement movement, Handling handling, Looking looking, Devices devices) {
+        this.movement = movement;
+        this.handling = handling;
+        this.looking = looking;
+        this.devices = devices;
+    }
+
+    void run(Command command) {
+        switch (command.verb()) {
+            case INVENTORY -> looking.inventory();
+            case GO, NORTH, SOUTH, WEST, EAST, UP, DOWN -> movement.walk(command);
+            case JUMP -> movement.jump();
+            case GET, TAKE -> handling.get(command);
+            case PUT -> handling.put(command);
+            case OPEN -> handling.open(command);
+            case EXAMINE -> looking.examine(command);
+            case READ -> looking.read(command);
+            case TIE -> handling.tie(command);
+            case CLIMB -> movement.climb(command);
+            case POINT -> devices.point(command);
+            case EAT -> handling.eat(command);
+            case UNLOCK -> devices.unlock(command);
+            case LEAVE -> handling.leave(command);
+            case TYPE -> devices.type(command);
+            case PRESS -> devices.press(command);
+            case SCORE -> looking.showScore();
+            default -> { }
+        }
+    }
+}
+```
+
+#### Movement.java
+
+```java
+// Walking, jumping and climbing
+class Movement {
+    private final World world;
+
+    Movement(World world) {
+        this.world = world;
+    }
+
+    void walk(Command command) {
+        Direction direction = Direction.NONE;
+        if (command.noun() == Noun.NONE) direction = directionNumber(command.verb().ordinal() - 2);
+        if (command.noun().compareTo(Noun.NORTH) >= 0) direction = directionNumber(command.noun().ordinal() - 24);
+        move(direction);
+    }
+
+    private Direction directionNumber(int number) {
+        return Direction.values()[number];
+    }
+
+    private void move(Direction direction) {
+        int room = world.room;
+        // On the shelf and on the stool, up and down mean east and west
+        if (room == 19 && direction == Direction.DOWN) direction = Direction.EAST;
+        if (room == 20 && direction == Direction.DOWN) direction = Direction.EAST;
+        if (room == 20 && direction == Direction.UP) direction = Direction.WEST;
+
+        if (!world.catGone && room == 20 && direction == Direction.EAST) {
+            world.message = "THE CAT WILL NOT LET YOU";
+            return;
+        }
+        if (room == 2 && world.key().isCarried() && direction == Direction.WEST) {
+            world.message = "YOU CANNOT TAKE THE KEY THROUGH";
+            return;
+        }
+        // Not only one way: the angry mouse stops you from going anywhere
+        if (room == 7 && !world.mouseFed()) {
+            world.message = "AN ANGRY MOUSE BARS YOUR WAY";
+            return;
+        }
+
+        int next = Map.step(room, direction);
+        if (next != 0) world.room = next;
+        world.message = next != 0 ? "OK" : "YOU CANNOT GO THAT WAY";
+        if (direction == Direction.NONE) world.message = "GO WHERE?";
+    }
+
+    void jump() {
+        world.message = "ARE YOU PRACTISING FOR THE OLYMPICS?";
+        if (world.onTable && (world.room == 9 || world.room == 3)) world.message = "IT IS TOO FAR TO JUMP";
+    }
+
+    void climb(Command command) {
+        Noun noun = command.noun();
+        if (noun == Noun.THREAD && !world.threadTied()) world.message = "IT IS NOT TIED TO ANYTHING!";
+        if (noun == Noun.THREAD && world.room == 9 && world.threadTied()) {
+            world.room = 8;
+            world.onTable = false;
+            world.message = "OK";
+            return;
+        }
+        if (noun == Noun.THREAD && world.room == 8 && world.threadTied()) {
+            world.room = 9;
+            world.onTable = true;
+            world.message = "OK";
+        }
+        if (noun == Noun.TREE && world.room == 9) world.message = "IT IS TOO SMOOTH TO CLIMB";
+        if (noun == Noun.STOOL && world.room == 19) move(Direction.DOWN);
+        else if (noun == Noun.STOOL && world.room == 20) move(Direction.UP);
+    }
+}
+```
+
+#### Handling.java
+
+```java
+// Picking things up, putting them down and doing things with them
+class Handling {
+    private final World world;
+    private final Terminal terminal;
+    private final Looking looking;
+
+    Handling(World world, Terminal terminal, Looking looking) {
+        this.world = world;
+        this.terminal = terminal;
+        this.looking = looking;
+    }
+
+    void get(Command command) {
+        if (command.noun() == Noun.TRAIN) {
+            world.message = command.verbWord() + " THE " + command.nounWord() + " EH? VERY FUNNY!";
+            return;
+        }
+        if (command.noun().compareTo(Noun.TRAIN) > 0) {
+            world.message = "I CANNOT GET THE " + command.nounWord();
+            return;
+        }
+        Item item = world.itemFor(command.noun());
+        if (item.location != world.room) world.message = "IT IS NOT HERE";
+        if (item.hidden) world.message = "WHAT " + command.nounWord() + "?";
+        if (item.isCarried()) world.message = "YOU ALREADY HAVE IT";
+        if (command.noun() != Noun.NONE && item.location == world.room && !item.hidden) {
+            item.location = Item.CARRIED;
+            world.message = "YOU HAVE THE " + command.nounWord();
+        }
+    }
+
+    void put(Command command) {
+        if (!world.itemFor(command.noun()).isCarried()) return;
+        world.message = "NOT REALLY!";
+        if (command.noun() != Noun.KEY) return;
+
+        terminal.writeLine("PUT KEY WHERE");
+        String answer = terminal.ask();
+        Noun target = Vocabulary.findNoun(answer, command.noun());
+        if (target == Noun.TRAIN || answer.equals("ON " + Vocabulary.nameOf(Noun.TRAIN))) {
+            world.message = "WELL DONE!";
+            world.keyOnTrain = true;
+            world.key().location = world.room;
+        }
+    }
+
+    void open(Command command) {
+        // Opening anything while you carry the bottle lets the fly out
+        if (!world.flyReleased && world.bottle().isCarried()) {
+            world.flyReleased = true;
+            world.setMouseFed(false);
+            world.cheese().location = Item.GONE;
+            world.message = "A LOUDLY BUZZING FLY FLIES OUT";
+        }
+        if (world.flyReleased && world.bottle().isCarried() && world.room == 20) {
+            world.catGone = true;
+            world.message += " AND THE CAT CHASES AFTER IT!";
+        }
+        if (world.room == 21 && command.noun() == Noun.BOX) {
+            world.paper().hidden = false;
+            world.message = "DUST SETTLES";
+        }
+        if (command.noun() == Noun.VIDEO) looking.examine(command);
+    }
+
+    void tie(Command command) {
+        if (command.noun() != Noun.THREAD) {
+            world.message = "CANNOT TIE " + command.nounWord();
+            return;
+        }
+        if (!world.thread().isCarried()) return;
+
+        terminal.writeLine("TIE THE THREAD TO WHAT");
+        String answer = terminal.ask();
+        Noun target = Vocabulary.findNoun(answer, command.noun());
+        world.message = "CANNOT TIE IT TO " + answer;
+        if (target == Noun.TREE && world.room == 9) {
+            world.setThreadTied(true);
+            world.thread().location = Item.GONE;
+            world.message = "IT IS SECURELY TIED.";
+        }
+    }
+
+    void eat(Command command) {
+        if (command.noun() == Noun.CHEESE && world.cheese().isCarried()) {
+            world.cheese().location = Item.GONE;
+            world.message = "MUNCH CHOMP";
+        }
+    }
+
+    void leave(Command command) {
+        if (command.noun() == Noun.CHEESE && world.room == 7 && world.cheese().isCarried()) {
+            world.setMouseFed(true);
+            world.cheese().location = Item.GONE;
+            world.bonus++;
+            world.message = "THE MOUSE RUNS OFF WITH IT.";
+        }
+        Item item = world.itemFor(command.noun());
+        if (item.isCarried()) {
+            item.location = world.room;
+            world.message = "DONE";
+        }
+    }
+}
+```
+
+#### Looking.java
+
+```java
+// Looking at things, and asking how you are doing
+class Looking {
+    private final World world;
+    private final Terminal terminal;
+    private final Devices devices;
+
+    Looking(World world, Terminal terminal, Devices devices) {
+        this.world = world;
+        this.terminal = terminal;
+        this.devices = devices;
+    }
+
+    void examine(Command command) {
+        Noun noun = command.noun();
+        world.message = "NOTHING OF INTEREST";
+        if (noun == Noun.VIDEO && world.room == 12) {
+            world.cassette().hidden = false;
+            world.message = "IT IS A MICRO - VCR";
+        }
+        if (noun == Noun.BOX && world.room == 21) world.message = "SOMETHING INSIDE";
+        if (noun == Noun.TERMINAL && world.room == 24) devices.type(command);
+        if (noun == Noun.TV && world.room == 12) world.message = "IT IS JUST A BOX WITH PHOTO STUCK ON";
+        if (noun == Noun.BOTTLE) world.message = "IT CONTAINS A LARGE FLY";
+        if (noun == Noun.CAT && world.room == 20 && !world.catGone) world.message = "IT BITES AND SCRATCHES!";
+        if (noun == Noun.PAPER) read(command);
+        if (noun == Noun.KEY && world.key().isCarried()) world.message = "THE NUMBER '111' IS ENGRAVED ON IT";
+        if (noun == Noun.REMOTE && world.remote().isCarried()) world.message = "THERE IS A BIG RED BUTTON";
+    }
+
+    void read(Command command) {
+        world.message = "NOTHING OF INTEREST";
+        if (command.noun() == Noun.PAPER && world.paper().isCarried())
+            world.message = "TERMINAL PASSWORD=" + Vocabulary.nameOf(Noun.GROCER);
+    }
+
+    void inventory() {
+        terminal.writeLine("YOU ARE CARRYING:");
+        for (int i = 1; i < world.items.length; i++)
+            if (world.items[i].isCarried()) terminal.write(world.items[i].name + ",");
+        world.message = "";
+        terminal.writeLine();
+        pressReturn();
+    }
+
+    void showScore() {
+        int score = world.bonus;
+        for (int i = 1; i < world.items.length; i++)
+            if (world.items[i].isCarried()) score++;
+        terminal.writeLine("YOUR SCORE = " + score);
+        pressReturn();
+    }
+
+    private void pressReturn() {
+        if (world.won) return;
+        terminal.writeLine("PRESS RETURN TO CONTINUE");
+        terminal.ask();
+    }
+}
+```
+
+#### Devices.java
+
+```java
+// The remote control, the terminal and the railway switch
+class Devices {
+    private final World world;
+    private final Terminal terminal;
+
+    Devices(World world, Terminal terminal) {
+        this.world = world;
+        this.terminal = terminal;
+    }
+
+    void point(Command command) {
+        if (command.noun() != Noun.REMOTE || !world.remote().isCarried()) return;
+
+        terminal.writeLine("POINT IT AT WHAT");
+        String answer = terminal.ask();
+        Noun target = Vocabulary.findNoun(answer, command.noun());
+        if (target == Noun.MAXIMISER) world.setRemoteAimed(true);
+        world.message = "VERY WELL";
+    }
+
+    void unlock(Command command) {
+        boolean atLock = (command.noun() == Noun.TERMINAL || command.noun() == Noun.COMPUTER) && world.room == 24;
+        if (atLock && !world.key().isCarried()) {
+            world.message = "*! TAMPER *!";
+            world.timeLeft -= 12;
+            world.countdown = true;
+        }
+        if (atLock && world.key().isCarried()) {
+            world.terminalOn = true;
+            world.message = "TERMINAL ACTIVE";
+        }
+    }
+
+    void type(Command command) {
+        if (world.room != 24) {
+            world.message = "NOTHING HERE TO TYPE ON!";
+            return;
+        }
+        if (!world.terminalOn) {
+            world.message = "THIS TERMINAL IS NON-ACTIVATED";
+            return;
+        }
+        world.message = "THE TERMINAL ECHOES :" + command.nounWord();
+        if (command.noun() == Noun.GROCER) {
+            world.message = "CODEWORD ACCEPTED";
+            world.codeAccepted = true;
+        }
+        if (command.noun() == Noun.NUMBER_111) world.message = "TERMINAL ID";
+    }
+
+    void press(Command command) {
+        if (world.room == 14 && command.noun() == Noun.SWITCH && world.train().location == 22) {
+            world.train().location = 14;
+            world.message = "THE TRAIN CHUGS INTO SIGHT AND STOPS HERE";
+            return;
+        }
+        if (world.room == 14 && command.noun() == Noun.SWITCH && world.train().location == 14) {
+            world.train().location = 22;
+            world.message = "THE TRAIN CHUGS AWAY AND INTO A TUNNEL";
+        }
+        // Any press takes the key along with the train, even if you are carrying it
+        if (world.keyOnTrain) world.key().location = world.train().location;
+        if (command.noun() == Noun.BUTTON && world.remoteAimed() && world.remote().isCarried()
+                && world.room == 18 && world.codeAccepted) {
+            world.bonus += 10;
+            world.message = "THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE";
+            world.won = true;
+        }
+    }
+}
+```
+
+</details>
+
 <details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <algorithm>
+#include <cctype>
 #include <iostream>
-#include <map>
-#include <set>
 #include <string>
-#include <vector>
 
-struct Room {
-    std::string name;
-    std::string description;
-    std::map<std::string, std::string> exits;
-    std::vector<std::string> items;
+// Micro Puzzle: a mini text adventure.
+// Arrays are 1-based like the BASIC original (index 0 is unused).
+
+// Verbs, in the order of the BASIC DATA lines
+constexpr int INVENTORY = 1, GO = 2, JUMP = 9, GET = 10, TAKE = 11, PUT = 12, OPEN = 13, EXAMINE = 14,
+              READ = 15, TIE = 16, CLIMB = 17, POINT = 18, EAT = 19, UNLOCK = 20, LEAVE = 21,
+              TYPE = 22, PRESS = 23, SCORE = 24, UNKNOWN = 25;
+
+// Nouns 1-8 are the objects you can carry, the rest are things you can only look at or use
+constexpr int KEY = 1, CASSETTE = 2, CHEESE = 3, PAPER = 4, THREAD = 5, REMOTE = 6, BOTTLE = 7, TRAIN = 8,
+              CAT = 9, SWITCH = 11, TREE = 13, VIDEO = 16, COMPUTER = 17, GROCER = 18, TERMINAL = 19,
+              NUMBER_111 = 20, BUTTON = 21, MAXIMISER = 22, TV = 23, BOX = 24, STOOL = 31;
+
+// Flags (F in the BASIC listing). Flags 1-8 hide the object with the same number.
+constexpr int CASSETTE_HIDDEN = 2, MOUSE_FED = 3, PAPER_HIDDEN = 4, THREAD_TIED = 5, REMOTE_AIMED = 6,
+              CAT_GONE = 9, ON_TABLE = 10, FLY_RELEASED = 11, TERMINAL_ON = 12, MOVED = 13, WON = 14,
+              KEY_ON_TRAIN = 15, COUNTDOWN = 16, CODE_ACCEPTED = 17;
+
+constexpr int ITEMS = 8, CARRIED = 25;
+
+const std::string ROOMS[] = {
+    "",
+    "INSIDE THE MOUSEHOLE - IT IS VERY DARK IN HERE",
+    "AT A MOUSEHOLE IN A CORNER OF THE ROOM",
+    "ON THE EDGE OF A HIGH TABLE",
+    "AT THE BACK OF A HALLWAY",
+    "IN A STORAGE ROOM",
+    "IN THE KITCHEN",
+    "FURTHER DOWN A DARK SMELLY TUNNEL",
+    "BY A RAILWAY SIDING",
+    "AT THE BASE OF A TALL PLASTIC TREE ON THE EDGE OF A HIGH TABLE",
+    "OUTSIDE THE OPEN DOOR OF AN ODDLY PROPORTIONED HOUSE",
+    "IN A YELLOW FRONT ROOM",
+    "BY A TV SET AND A RECORDER",
+    "AT THE END OF A DARK TUNNEL",
+    "BY A LARGE SWITCH CONNECTED TO THE RAILWAY TRACKS",
+    "ALONGSIDE THE WINDING TRACK",
+    "AT THE END OF THE LINE-THE TRACK DISAPPEARS THROUGH A HOLE IN THE WALL",
+    "BELOW A WHOLE WALL OF OVERSIZED VIDEO SCREENS",
+    "STANDING ON THE MAXIMISER PAD",
+    "ON A SHELF OF DISTURBING APPARATUS - THERE IS A STOOL NEARBY",
+    "ON A SHORT STEP STOOL",
+    "ON THE FLOOR OF AN OVERTURNED BOX OF BROKEN ELECTRONIC PARTS",
+    "AT A HOLE IN THE WALL FROM WHICH A RAILWAY LINE EMERGES",
+    "AT THE BASE OF A SWIVEL CHIAR",
+    "STANDING ON A COMPUTER TERMINAL WITH A SECRURITY LOCK",
 };
 
-int main() {
-    std::map<std::string, Room> rooms {
-        {"cell", {
-            "Holding Cell",
-            "Bare walls, flickering light, a locked door to the north.",
-            {{"N", "corridor"}},
-            {}
-        }},
-        {"corridor", {
-            "Guarded Corridor",
-            "A nervous robot snores beside a steel locker.",
-            {{"S", "cell"}, {"E", "lab"}},
-            {"card"}
-        }},
-        {"lab", {
-            "Research Lab",
-            "Smashed glass and broken jars. A warning light flashes east.",
-            {{"W", "corridor"}, {"E", "airlock"}},
-            {"key"}
-        }},
-        {"airlock", {
-            "Airlock",
-            "A heavy door blocks the escape pods. A reader awaits a card.",
-            {{"W", "lab"}, {"E", "docks"}},
-            {}
-        }},
-        {"docks", {
-            "Docks",
-            "Beyond the transparent hull lies space and freedom.",
-            {},
-            {}
-        }}
-    };
+// The rooms form a grid, six per row. These letters say which ways out each room has.
+const std::string EXITS[] = {
+    "", "SE", "SW", "SE", "SWE", "WE", "SW", "NS", "NS", "NE", "NW", "EW", "NW",
+    "NS", "NE", "EW", "W", "S", "S", "NED", "EWUD", "EW", "EW", "NEW", "NW",
+};
 
-    std::set<std::string> inventory;
-    std::string current = "cell";
-    bool airlockUnlocked = false;
+const std::string VERBS[] = {
+    "", "I", "GO", "N", "S", "W", "E", "U", "D", "JUMP", "GET", "TAKE", "PUT", "OPEN",
+    "EXAMINE", "READ", "TIE", "CLIMB", "POINT", "EAT", "UNLOCK", "LEAVE", "TYPE", "PRESS", "SCORE",
+};
 
-    while (true) {
-        Room& room = rooms[current];
-        std::cout << "\n" << room.name << "\n" << room.description << "\n";
-        if (!room.items.empty()) {
-            std::cout << "You see: ";
-            for (size_t i = 0; i < room.items.size(); ++i) {
-                std::cout << room.items[i] << (i + 1 == room.items.size() ? '\n' : ',');
-            }
-        }
-        if (!room.exits.empty()) {
-            std::cout << "Exits: ";
-            for (auto it = room.exits.begin(); it != room.exits.end(); ++it) {
-                std::cout << it->first;
-                if (std::next(it) != room.exits.end()) std::cout << ',';
-            }
-            std::cout << '\n';
-        }
+const std::string NOUNS[] = {
+    "", "KEY", "CASSETTE", "CHEESE", "PAPER", "THREAD", "REMOTE-CONTROL", "BOTTLE", "TRAIN", "CAT",
+    "DOOR", "SWITCH", "TUNNEL", "TREE", "HOLE", "MOUSE", "VIDEO", "COMPUTER", "GROCER", "TERMINAL",
+    "111", "BUTTON", "MAXIMISER", "TV", "BOX", "NORTH", "SOUTH", "WEST", "EAST", "UP", "DOWN", "STOOL",
+};
 
-        std::cout << "Command (two words): ";
-        std::string verb, noun;
-        std::cin >> verb;
-        std::getline(std::cin, noun);
-        if (!noun.empty() && noun[0] == ' ') noun.erase(noun.begin());
-        std::transform(verb.begin(), verb.end(), verb.begin(), ::toupper);
-        std::transform(noun.begin(), noun.end(), noun.begin(), ::toupper);
+constexpr int VERB_COUNT = 24, NOUN_COUNT = 31;
 
-        if (verb == "LOOK") continue;
-        else if (verb == "GO") {
-            auto exit = room.exits.find(noun);
-            if (exit == room.exits.end()) {
-                std::cout << "You can't go that way.\n";
-            } else if (exit->second == "docks" && !airlockUnlocked) {
-                std::cout << "The door stays locked.\n";
-            } else {
-                current = exit->second;
-            }
-        }
-        else if (verb == "TAKE") {
-            std::string item = noun;
-            std::transform(item.begin(), item.end(), item.begin(), ::tolower);
-            auto it = std::find(room.items.begin(), room.items.end(), item);
-            if (it == room.items.end()) {
-                std::cout << "There isn't one here.\n";
-            } else {
-                inventory.insert(item);
-                room.items.erase(it);
-                std::cout << "Taken.\n";
-            }
-        }
-        else if (verb == "DROP") {
-            std::string item = noun;
-            std::transform(item.begin(), item.end(), item.begin(), ::tolower);
-            if (!inventory.erase(item)) {
-                std::cout << "You're not carrying that.\n";
-            } else {
-                room.items.push_back(item);
-                std::cout << "Dropped.\n";
-            }
-        }
-        else if (verb == "USE") {
-            std::string item = noun;
-            std::transform(item.begin(), item.end(), item.begin(), ::tolower);
-            if (item == "key" && current == "corridor" && inventory.contains("key")) {
-                std::cout << "You unlock the locker and discover a deck card.\n";
-                room.items.push_back("card");
-            } else if (item == "card" && current == "airlock" && inventory.contains("card")) {
-                airlockUnlocked = true;
-                std::cout << "The reader beeps. The airlock opens.\n";
-            } else if (item == "card" && current == "docks" && airlockUnlocked) {
-                std::cout << "The pod accepts the card. You blast away. FREEDOM!\n";
-                break;
-            } else {
-                std::cout << "Nothing happens.\n";
-            }
-        }
-        else if (verb == "INVENTORY") {
-            if (inventory.empty()) std::cout << "Carrying nothing.\n";
-            else {
-                std::cout << "Carrying: ";
-                for (auto it = inventory.begin(); it != inventory.end(); ++it) {
-                    std::cout << *it;
-                    if (std::next(it) != inventory.end()) std::cout << ',';
-                }
-                std::cout << '\n';
-            }
-        }
-        else {
-            std::cout << "That doesn't work.\n";
+// L: room of each object, 25 = carried, 0 = gone. Each object starts in its own room.
+int loc[ITEMS + 1] = {0, 16, 12, 3, 21, 5, 17, 19, 14};
+int flag[18] = {};  // F
+
+int room = 11, bonus = 8, timeLeft = 100;
+std::string message = "YOU AWAKEN..";
+std::string verbWord, nounWord;
+int verb = 0, obj = 0;
+
+struct EndOfInput {};
+
+// BASIC string functions (1-based, forgiving about the length)
+std::string mid(const std::string& s, int start, int len) {
+    if (start < 1 || start > static_cast<int>(s.size())) return "";
+    return s.substr(start - 1, len);
+}
+
+std::string left(const std::string& s, int n) {
+    return n <= 0 ? "" : s.substr(0, n);
+}
+
+std::string right(const std::string& s, int n) {
+    int size = static_cast<int>(s.size());
+    return n <= 0 ? "" : s.substr(size - std::min(n, size));
+}
+
+// Objects outside 1-8 are never carried (the original would stop with a subscript error)
+int locOf(int o) {
+    return o >= 0 && o <= ITEMS ? loc[o] : 0;
+}
+
+std::string ask() {
+    std::cout << "> " << std::flush;
+    std::string line;
+    if (!std::getline(std::cin, line)) throw EndOfInput();
+    std::transform(line.begin(), line.end(), line.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return line;
+}
+
+void pause() {
+    if (flag[WON] != 0) return;
+    std::cout << "PRESS RETURN TO CONTINUE\n";
+    ask();
+}
+
+void showScore() {
+    int score = bonus;
+    for (int i = 1; i <= ITEMS; i++)
+        if (loc[i] == CARRIED) score++;
+    std::cout << "YOUR SCORE = " << score << "\n";
+    pause();
+}
+
+void showRoom() {
+    std::cout << "\x1b[2J\x1b[H";
+    std::cout << "MICRO PUZZLE\n";
+    std::cout << "============\n";
+    std::cout << "YOU ARE " << ROOMS[room] << "\n";
+    if (room == 20 && flag[CAT_GONE] == 0) std::cout << "YOU ARE CONFRONTED BY A LARGE CAT\n";
+    for (int i = 1; i <= ITEMS; i++)
+        if (loc[i] == room && flag[i] == 0) std::cout << "THERE IS A " << NOUNS[i] << " HERE.\n";
+    std::cout << "\n";
+    std::cout << "YOU CAN GO ";
+    for (char c : EXITS[room]) std::cout << c << ",";
+    std::cout << "\n";
+    std::cout << "------------------\n";
+    std::cout << message << "\n";
+    message = "WHAT?";
+    if (flag[COUNTDOWN] == 1) std::cout << "SELF DESTRUCT COUNTDOWN AT :" << timeLeft << "\n";
+    std::cout << "WHAT WILL YOU DO NOW\n";
+}
+
+// Lines 440-470: is the second word a known noun?
+void findNoun() {
+    for (int i = 1; i <= NOUN_COUNT; i++)
+        if (nounWord == NOUNS[i]) obj = i;
+}
+
+// Lines 180-330: split into two words and look them up
+void parseCommand(const std::string& q) {
+    verbWord = "";
+    nounWord = "";
+    verb = 0;
+    obj = 0;
+    int li = static_cast<int>(q.size());
+    for (int i = 1; i <= li; i++) {
+        if (mid(q, i, 1) == " " && verbWord.empty()) verbWord = left(q, i - 1);
+        if (mid(q, i + 1, 1) != " " && !verbWord.empty()) {
+            nounWord = right(q, li - i);
+            i = li;
         }
     }
+    if (nounWord.empty()) verbWord = q;
+    for (int i = 1; i <= VERB_COUNT; i++)
+        if (verbWord == VERBS[i]) verb = i;
+    findNoun();
+    if (verb == 0) verb = UNKNOWN;
+    if (!nounWord.empty() && obj == 0) message = "THAT IS SILLY";
+    if (nounWord.empty()) message = "I NEED TWO WORDS";
+    if (verb > SCORE && obj > 0) message = "YOU CAN'T " + q;
+    if (verb > SCORE && obj == 0) message = "YOU DO NOT MAKE SENSE";
+    if (verb < SCORE && obj > 0 && obj <= ITEMS) message = "YOU DO NOT HAVE " + nounWord;
+}
 
+void showInventory() {
+    std::cout << "YOU ARE CARRYING:\n";
+    for (int i = 1; i <= ITEMS; i++)
+        if (loc[i] == CARRIED) std::cout << NOUNS[i] << ",";
+    message = "";
+    std::cout << "\n";
+    pause();
+}
+
+void walk() {
+    int dir = 0;
+    if (obj == 0) dir = verb - 2;
+    if (obj > 24) dir = obj - 24;
+    if (room == 19 && dir == 6) dir = 4;
+    if (room == 20 && dir == 6) dir = 4;
+    if (room == 20 && dir == 5) dir = 3;
+    if (flag[CAT_GONE] == 0 && room == 20 && dir == 4) { message = "THE CAT WILL NOT LET YOU"; return; }
+    if (room == 2 && loc[KEY] == CARRIED && dir == 3) { message = "YOU CANNOT TAKE THE KEY THROUGH"; return; }
+    if (room == 7 && flag[MOUSE_FED] == 0) { message = "AN ANGRY MOUSE BARS YOUR WAY"; return; }
+    flag[MOVED] = 0;
+    for (char c : EXITS[room]) {
+        if (flag[MOVED] != 0) break;
+        if (c == 'N' && dir == 1) { room -= 6; flag[MOVED] = 1; }
+        else if (c == 'S' && dir == 2) { room += 6; flag[MOVED] = 1; }
+        else if (c == 'W' && dir == 3) { room -= 1; flag[MOVED] = 1; }
+        else if (c == 'E' && dir == 4) { room += 1; flag[MOVED] = 1; }
+    }
+    message = "OK";
+    if (flag[MOVED] == 0) message = "YOU CANNOT GO THAT WAY";
+    if (dir < 1) message = "GO WHERE?";
+}
+
+void doJump() {
+    message = "ARE YOU PRACTISING FOR THE OLYMPICS?";
+    if (flag[ON_TABLE] == 1 && (room == 9 || room == 3)) message = "IT IS TOO FAR TO JUMP";
+}
+
+void doGet() {
+    if (obj == TRAIN) { message = verbWord + " THE " + nounWord + " EH? VERY FUNNY!"; return; }
+    if (obj > ITEMS) { message = "I CANNOT GET THE " + nounWord; return; }
+    if (loc[obj] != room) message = "IT IS NOT HERE";
+    if (flag[obj] != 0) message = "WHAT " + nounWord + "?";
+    if (loc[obj] == CARRIED) message = "YOU ALREADY HAVE IT";
+    if (obj > 0 && loc[obj] == room && flag[obj] == 0) { loc[obj] = CARRIED; message = "YOU HAVE THE " + nounWord; }
+}
+
+void doPut() {
+    if (locOf(obj) < CARRIED) return;
+    message = "NOT REALLY!";
+    if (obj != KEY) return;
+    std::cout << "PUT KEY WHERE\n";
+    nounWord = ask();
+    if (!nounWord.empty()) findNoun();
+    if (obj == TRAIN || nounWord == "ON " + NOUNS[TRAIN]) {
+        message = "WELL DONE!";
+        flag[KEY_ON_TRAIN] = 1;
+        loc[KEY] = room;
+    }
+}
+
+void doType() {
+    if (room != 24) { message = "NOTHING HERE TO TYPE ON!"; return; }
+    if (flag[TERMINAL_ON] == 0) { message = "THIS TERMINAL IS NON-ACTIVATED"; return; }
+    message = "THE TERMINAL ECHOES :" + nounWord;
+    if (obj == GROCER) { message = "CODEWORD ACCEPTED"; flag[CODE_ACCEPTED] = 1; }
+    if (obj == NUMBER_111) message = "TERMINAL ID";
+}
+
+void doRead() {
+    message = "NOTHING OF INTEREST";
+    if (obj == PAPER && loc[PAPER] == CARRIED) message = "TERMINAL PASSWORD=" + NOUNS[GROCER];
+}
+
+void doExamine() {
+    message = "NOTHING OF INTEREST";
+    if (obj == VIDEO && room == 12) { flag[CASSETTE_HIDDEN] = 0; message = "IT IS A MICRO - VCR"; }
+    if (obj == BOX && room == 21) message = "SOMETHING INSIDE";
+    if (obj == TERMINAL && room == 24) doType();
+    if (obj == TV && room == 12) message = "IT IS JUST A BOX WITH PHOTO STUCK ON";
+    if (obj == BOTTLE) message = "IT CONTAINS A LARGE FLY";
+    if (obj == CAT && room == 20 && flag[CAT_GONE] == 0) message = "IT BITES AND SCRATCHES!";
+    if (obj == PAPER) doRead();
+    if (obj == KEY && loc[KEY] == CARRIED) message = "THE NUMBER '111' IS ENGRAVED ON IT";
+    if (obj == REMOTE && loc[REMOTE] == CARRIED) message = "THERE IS A BIG RED BUTTON";
+}
+
+void doOpen() {
+    if (flag[FLY_RELEASED] == 0 && loc[BOTTLE] == CARRIED) {
+        flag[FLY_RELEASED] = 1;
+        flag[MOUSE_FED] = 0;
+        loc[CHEESE] = 0;
+        message = "A LOUDLY BUZZING FLY FLIES OUT";
+    }
+    if (flag[FLY_RELEASED] == 1 && loc[BOTTLE] == CARRIED && room == 20) {
+        flag[CAT_GONE] = 1;
+        message += " AND THE CAT CHASES AFTER IT!";
+    }
+    if (room == 21 && obj == BOX) { flag[PAPER_HIDDEN] = 0; message = "DUST SETTLES"; }
+    if (obj == VIDEO) doExamine();
+}
+
+void doTie() {
+    if (obj != THREAD) { message = "CANNOT TIE " + nounWord; return; }
+    if (loc[THREAD] < CARRIED) return;
+    std::cout << "TIE THE THREAD TO WHAT\n";
+    nounWord = ask();
+    if (!nounWord.empty()) findNoun();
+    message = "CANNOT TIE IT TO " + nounWord;
+    if (obj == TREE && room == 9) {
+        flag[THREAD_TIED] = 1;
+        loc[THREAD] = 0;
+        message = "IT IS SECURELY TIED.";
+    }
+}
+
+void doClimb() {
+    if (obj == THREAD && flag[THREAD_TIED] == 0) message = "IT IS NOT TIED TO ANYTHING!";
+    if (obj == THREAD && room == 9 && flag[THREAD_TIED] == 1) { room = 8; flag[ON_TABLE] = 0; message = "OK"; return; }
+    if (obj == THREAD && room == 8 && flag[THREAD_TIED] == 1) { room = 9; flag[ON_TABLE] = 1; message = "OK"; }
+    if (obj == TREE && room == 9) message = "IT IS TOO SMOOTH TO CLIMB";
+    if (obj == STOOL && room == 19) { obj = 30; walk(); }  // "down" from the shelf is east, onto the stool
+    if (obj == STOOL && room == 20) { obj = 29; walk(); }  // "up" from the stool is west, back to the shelf
+}
+
+void doPoint() {
+    if (obj != REMOTE || loc[REMOTE] != CARRIED) return;
+    std::cout << "POINT IT AT WHAT\n";
+    nounWord = ask();
+    if (!nounWord.empty()) findNoun();
+    if (obj == MAXIMISER) flag[REMOTE_AIMED] = 1;
+    message = "VERY WELL";
+}
+
+void doEat() {
+    if (obj == CHEESE && loc[CHEESE] == CARRIED) { loc[CHEESE] = 0; message = "MUNCH CHOMP"; }
+}
+
+void doUnlock() {
+    bool atLock = (obj == TERMINAL || obj == COMPUTER) && room == 24;
+    if (atLock && loc[KEY] < CARRIED) {
+        message = "*! TAMPER *!";
+        timeLeft -= 12;
+        flag[COUNTDOWN] = 1;
+    }
+    if (atLock && loc[KEY] == CARRIED) { flag[TERMINAL_ON] = 1; message = "TERMINAL ACTIVE"; }
+}
+
+void doLeave() {
+    if (obj == CHEESE && room == 7 && loc[CHEESE] == CARRIED) {
+        flag[MOUSE_FED] = 1;
+        loc[CHEESE] = 0;
+        bonus++;
+        message = "THE MOUSE RUNS OFF WITH IT.";
+    }
+    if (locOf(obj) == CARRIED) { loc[obj] = room; message = "DONE"; }
+}
+
+void doPress() {
+    if (room == 14 && obj == SWITCH && loc[TRAIN] == 22) {
+        loc[TRAIN] = 14;
+        message = "THE TRAIN CHUGS INTO SIGHT AND STOPS HERE";
+        return;
+    }
+    if (room == 14 && obj == SWITCH && loc[TRAIN] == 14) {
+        loc[TRAIN] = 22;
+        message = "THE TRAIN CHUGS AWAY AND INTO A TUNNEL";
+    }
+    if (flag[KEY_ON_TRAIN] == 1) loc[KEY] = loc[TRAIN];
+    if (obj == BUTTON && flag[REMOTE_AIMED] == 1 && loc[REMOTE] == CARRIED && room == 18 && flag[CODE_ACCEPTED] == 1) {
+        bonus += 10;
+        message = "THE MAXIMISER BEAM WORKS. YOU ARE RETURNED TO NORMAL SIZE";
+        flag[WON] = 1;
+    }
+}
+
+void runEarlyVerb() {
+    if (verb == INVENTORY) showInventory();
+    else if (verb >= GO && verb <= 8) walk();
+    else if (verb == JUMP) doJump();
+    else if (verb == GET || verb == TAKE) doGet();
+    else if (verb == PUT) doPut();
+    else if (verb == OPEN) doOpen();
+    else if (verb == EXAMINE) doExamine();
+}
+
+void runLateVerb() {
+    switch (verb) {
+        case READ: doRead(); break;
+        case TIE: doTie(); break;
+        case CLIMB: doClimb(); break;
+        case POINT: doPoint(); break;
+        case EAT: doEat(); break;
+        case UNLOCK: doUnlock(); break;
+        case LEAVE: doLeave(); break;
+        case TYPE: doType(); break;
+        case PRESS: doPress(); break;
+        case SCORE: showScore(); break;
+        default: break;
+    }
+}
+
+void play() {
+    do {
+        showRoom();
+        parseCommand(ask());
+        timeLeft--;
+        if (verb > 14) runLateVerb(); else runEarlyVerb();
+    } while (flag[WON] == 0 && timeLeft > 0);
+
+    if (timeLeft < 1) message = "YOU HAVE RUN OUT OF TIME. THE MAXIMISER SELF DESTRUCTED!";
+    std::cout << message << "\n";
+    std::cout << "GAME OVER\n";
+    if (timeLeft > 0) showScore();
+}
+
+int main() {
+    flag[ON_TABLE] = 1;
+    flag[PAPER_HIDDEN] = 1;
+    flag[CASSETTE_HIDDEN] = 1;
+    try {
+        play();
+    } catch (const EndOfInput&) {
+        // No more input: stop quietly
+    }
     return 0;
 }
 ```
 
 </details>
+
 ## Explanation
 
-The ZX-81 original stores vocabulary, room descriptions, and puzzle logic in arrays, making a surprisingly flexible two-word parser for the era. The modern ports mirror that structure with maps and lists plus a small scripted escape sequence. The verbs `GO`, `TAKE`, `DROP`, `USE`, and `LOOK` remain, but the content is trimmed for clarity.
+The book's program is a small adventure engine. The 24 rooms sit in a grid, six to a row, and each room has a string of exit letters such as `NEW`. Going north means room number minus 6, south plus 6, west minus 1 and east plus 1. Objects live in `L()`: a room number, `25` for *carried* and `0` for *gone*. The flags in `F()` do double duty, because a flag that hides an object also records what happened to it (a hidden cheese is a fed mouse).
+
+Each turn the program splits your line into a verb and a noun (lines 180-220), looks both up in the word lists (240-270) and writes a default complaint if one is missing (280-330). Then `ON VB GOSUB` jumps to the subroutine for that verb. Every puzzle is a few `IF` lines inside those subroutines, which is why the program is easy to extend: add a verb, add a subroutine.
+
+The ports name the numbers (`Cat`, `Switch`, `Won`, `Carried`) and split the subroutines into methods, but the order of the `IF` lines is the original's, so the games answer exactly like the BASIC does. The OOP versions go one step further and turn `L()` and `F()` into `Item` objects and named properties on `World`.
 
 ## Challenges
 
-1. **Expanded Map** – Add more rooms and new verbs such as `TALK` or `EXAMINE` to deepen the puzzle.
-2. **Countdown Pressure** – Introduce a timer that shortens each loop iteration to recreate the original’s urgency.
-3. **Synonym Support** – Accept synonyms (`NORTH`, `UP`, `CARD`, `PASS`) and show how parser tables can scale.
+1. **More Time** – The book suggests putting a higher value for `L` in line 1910 if you can't win in time. Make the number of moves an argument to the program.
+2. **Synonyms** – `REMOTE` doesn't work, only `REMOTE-CONTROL`. Let the parser accept more than one word for each noun.
+3. **Fair Mouse** – The mouse in the tunnel blocks every direction, even back where you came from. Change it so you can always retreat, and see what else in the game relied on that.
+4. **A New Room** – Add a 25th room and a puzzle of your own. Which lists and which `IF` lines do you need to touch?
 
 ## Copyright
 
