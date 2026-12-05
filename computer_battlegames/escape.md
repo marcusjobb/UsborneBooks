@@ -81,6 +81,7 @@ graph TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 CLS
@@ -96,7 +97,7 @@ graph TD
 110 IF F1-F>40 THEN GOTO 230
 120 PRINT "NO VISIBLE EFFECT"
 130 NEXT G
-140 PRINT "YOU TOOK TOO LONG"
+140 PRINT "YOU TOOK TOO LONG."
 150 PRINT "THE FREQ. WAS ";F
 160 STOP
 170 IF L=2 THEN GOTO 210
@@ -111,7 +112,7 @@ graph TD
 260 GOTO 130
 270 PRINT "YOUR HEAD ACHES - GIVE UP"
 280 STOP
-290 PRINT "YOU'VE DONE IT"
+290 PRINT "YOU'VE 'DONE IT"
 300 STOP
 ```
 
@@ -119,6 +120,7 @@ graph TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
@@ -135,10 +137,13 @@ class Escape
         for (int attempts = 1; attempts <= 5; attempts++)
         {
             int playerGuess;
-            do
+            while (true)
             {
                 Console.Write("GUESS? ");
-            } while (!int.TryParse(Console.ReadLine(), out playerGuess));
+                string? line = Console.ReadLine();
+                if (line is null) return; // No more input: give up quietly
+                if (int.TryParse(line, out playerGuess)) break;
+            }
 
             if (Math.Abs(targetFrequency - playerGuess) < 5)
             {
@@ -182,7 +187,7 @@ class Escape
             }
         }
 
-        Console.WriteLine("DISASTER - YOU FAILED");
+        Console.WriteLine("YOU TOOK TOO LONG.");
         Console.WriteLine("THE FREQ. WAS {0}", targetFrequency);
     }
 }
@@ -191,7 +196,164 @@ class Escape
 </details>
 
 <details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same game, rebuilt with one class per file. `RobotGuards` keep their frequency secret and only tell you how they react, `EscapeGame` counts the turns and remembers if you have already shaken the building or hurt your head, and the keyboard hides behind `IPlayerInput`. It is longer than the straight conversion. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to replay the same prison.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same prison: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var game = new EscapeGame(RobotGuards.Tuned(random), new ConsoleInput());
+game.Run();
+```
+
+#### EscapeGame.cs
+
+```csharp
+// The game loop: five tries to find the frequency. Going far too low or
+// far too high is forgiven once, never twice.
+public class EscapeGame(RobotGuards guards, IPlayerInput input)
+{
+    private const int Turns = 5;
+
+    private bool buildingHasShaken;
+    private bool headHasAched;
+
+    public void Run()
+    {
+        Console.WriteLine("ESCAPE!");
+
+        for (int turn = 1; turn <= Turns; turn++)
+        {
+            int? guess = input.AskForNumber("GUESS?");
+            if (guess is null) return; // No more input: give up quietly
+
+            switch (guards.Listen(guess.Value))
+            {
+                case Resonance.FallApart:
+                    Console.WriteLine("YOU'VE DONE IT");
+                    return;
+
+                case Resonance.FarTooLow when buildingHasShaken:
+                    Console.WriteLine("THE BUILDING COLLAPSED");
+                    return;
+
+                case Resonance.FarTooLow:
+                    Console.WriteLine("TOO LOW...CAREFUL");
+                    buildingHasShaken = true;
+                    break;
+
+                case Resonance.FarTooHigh when headHasAched:
+                    Console.WriteLine("YOUR HEAD ACHES - GIVE UP");
+                    return;
+
+                case Resonance.FarTooHigh:
+                    Console.WriteLine("TOO HIGH...OUCH");
+                    headHasAched = true;
+                    break;
+
+                default:
+                    Console.WriteLine("NO VISIBLE EFFECT");
+                    break;
+            }
+        }
+
+        Console.WriteLine("YOU TOOK TOO LONG.");
+        Console.WriteLine($"THE FREQ. WAS {guards.RevealFrequency()}");
+    }
+}
+```
+
+#### RobotGuards.cs
+
+```csharp
+// The robot guards. They vibrate at one secret frequency and fall apart
+// if your wristwatch hits it closely enough.
+public class RobotGuards
+{
+    private const int CloseEnough = 5; // How near you must get to make them fall apart
+    private const int DangerZone = 40; // Further away than this and something bad happens
+
+    private readonly int resonantFrequency;
+
+    private RobotGuards(int resonantFrequency)
+    {
+        this.resonantFrequency = resonantFrequency;
+    }
+
+    public static RobotGuards Tuned(Random random) => new(random.Next(1, 101));
+
+    public int RevealFrequency() => resonantFrequency;
+
+    public Resonance Listen(int frequency)
+    {
+        int distance = resonantFrequency - frequency;
+
+        if (Math.Abs(distance) < CloseEnough) return Resonance.FallApart;
+        if (distance > DangerZone) return Resonance.FarTooLow;
+        if (-distance > DangerZone) return Resonance.FarTooHigh;
+        return Resonance.NoVisibleEffect;
+    }
+}
+```
+
+#### Resonance.cs
+
+```csharp
+public enum Resonance
+{
+    FallApart,       // You found it: the guards shake themselves to pieces
+    NoVisibleEffect,
+    FarTooLow,       // The building starts to shake
+    FarTooHigh,      // Your head starts to ache
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The game only needs "give me a number". Where it comes from
+// (keyboard, test, a very bored robot guard) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    int? AskForNumber(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+public class ConsoleInput : IPlayerInput
+{
+    public int? AskForNumber(string question)
+    {
+        while (true)
+        {
+            Console.Write($"{question} ");
+            string? answer = Console.ReadLine();
+
+            if (answer is null)
+                return null;
+
+            if (int.TryParse(answer, out int number))
+                return number;
+        }
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
@@ -203,7 +365,14 @@ low_warning = 1
 high_warning = 1
 
 for attempt in range(5):
-    guess = int(input("GUESS? "))
+    while True:
+        try:
+            guess = int(input("GUESS? "))
+            break
+        except ValueError:
+            pass  # Not a number: ask again
+        except EOFError:
+            raise SystemExit  # No more input: give up quietly
 
     if abs(frequency - guess) < 5:
         print("YOU'VE DONE IT")
@@ -228,7 +397,7 @@ for attempt in range(5):
         else:
             print("NO VISIBLE EFFECT")
 else:
-    print("DISASTER - YOU FAILED")
+    print("YOU TOOK TOO LONG.")
     print(f"THE FREQ. WAS {frequency}")
 ```
 
@@ -236,6 +405,7 @@ else:
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Scanner;
@@ -252,8 +422,17 @@ public class Escape {
         int lowWarning = 1, highWarning = 1;
 
         for (int attempt = 1; attempt <= 5; attempt++) {
-            System.out.print("GUESS? ");
-            int guess = scanner.nextInt();
+            int guess;
+            while (true) {
+                System.out.print("GUESS? ");
+                if (!scanner.hasNextLine()) return; // No more input: give up quietly
+                try {
+                    guess = Integer.parseInt(scanner.nextLine().trim());
+                    break;
+                } catch (NumberFormatException e) {
+                    // Not a number: ask again
+                }
+            }
 
             if (Math.abs(frequency - guess) < 5) {
                 System.out.println("YOU'VE DONE IT");
@@ -285,7 +464,7 @@ public class Escape {
             }
         }
 
-        System.out.println("DISASTER - YOU FAILED");
+        System.out.println("YOU TOOK TOO LONG.");
         System.out.printf("THE FREQ. WAS %d\n", frequency);
     }
 }
@@ -294,10 +473,182 @@ public class Escape {
 </details>
 
 <details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to replay the same prison.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same prison: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        EscapeGame game = new EscapeGame(RobotGuards.tuned(random), new ConsoleInput());
+        game.run();
+    }
+}
+```
+
+#### EscapeGame.java
+
+```java
+import java.util.OptionalInt;
+
+// The game loop: five tries to find the frequency. Going far too low or
+// far too high is forgiven once, never twice.
+public class EscapeGame {
+    private static final int TURNS = 5;
+
+    private final RobotGuards guards;
+    private final PlayerInput input;
+
+    private boolean buildingHasShaken = false;
+    private boolean headHasAched = false;
+
+    public EscapeGame(RobotGuards guards, PlayerInput input) {
+        this.guards = guards;
+        this.input = input;
+    }
+
+    public void run() {
+        System.out.println("ESCAPE!");
+
+        for (int turn = 1; turn <= TURNS; turn++) {
+            OptionalInt guess = input.askForNumber("GUESS?");
+            if (guess.isEmpty()) return; // No more input: give up quietly
+
+            switch (guards.listen(guess.getAsInt())) {
+                case FALL_APART -> {
+                    System.out.println("YOU'VE DONE IT");
+                    return;
+                }
+                case FAR_TOO_LOW -> {
+                    if (buildingHasShaken) {
+                        System.out.println("THE BUILDING COLLAPSED");
+                        return;
+                    }
+                    System.out.println("TOO LOW...CAREFUL");
+                    buildingHasShaken = true;
+                }
+                case FAR_TOO_HIGH -> {
+                    if (headHasAched) {
+                        System.out.println("YOUR HEAD ACHES - GIVE UP");
+                        return;
+                    }
+                    System.out.println("TOO HIGH...OUCH");
+                    headHasAched = true;
+                }
+                case NO_VISIBLE_EFFECT -> System.out.println("NO VISIBLE EFFECT");
+            }
+        }
+
+        System.out.println("YOU TOOK TOO LONG.");
+        System.out.println("THE FREQ. WAS " + guards.revealFrequency());
+    }
+}
+```
+
+#### RobotGuards.java
+
+```java
+import java.util.Random;
+
+// The robot guards. They vibrate at one secret frequency and fall apart
+// if your wristwatch hits it closely enough.
+public class RobotGuards {
+    private static final int CLOSE_ENOUGH = 5; // How near you must get to make them fall apart
+    private static final int DANGER_ZONE = 40; // Further away than this and something bad happens
+
+    private final int resonantFrequency;
+
+    private RobotGuards(int resonantFrequency) {
+        this.resonantFrequency = resonantFrequency;
+    }
+
+    public static RobotGuards tuned(Random random) {
+        return new RobotGuards(random.nextInt(100) + 1);
+    }
+
+    public int revealFrequency() {
+        return resonantFrequency;
+    }
+
+    public Resonance listen(int frequency) {
+        int distance = resonantFrequency - frequency;
+
+        if (Math.abs(distance) < CLOSE_ENOUGH) return Resonance.FALL_APART;
+        if (distance > DANGER_ZONE) return Resonance.FAR_TOO_LOW;
+        if (-distance > DANGER_ZONE) return Resonance.FAR_TOO_HIGH;
+        return Resonance.NO_VISIBLE_EFFECT;
+    }
+}
+```
+
+#### Resonance.java
+
+```java
+public enum Resonance {
+    FALL_APART,        // You found it: the guards shake themselves to pieces
+    NO_VISIBLE_EFFECT,
+    FAR_TOO_LOW,       // The building starts to shake
+    FAR_TOO_HIGH       // Your head starts to ache
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.OptionalInt;
+
+// The game only needs "give me a number". Where it comes from
+// (keyboard, test, a very bored robot guard) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    OptionalInt askForNumber(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.OptionalInt;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public OptionalInt askForNumber(String question) {
+        while (true) {
+            System.out.print(question + " ");
+
+            if (!scanner.hasNextLine())
+                return OptionalInt.empty();
+
+            try {
+                return OptionalInt.of(Integer.parseInt(scanner.nextLine().trim()));
+            } catch (NumberFormatException e) {
+                // Not a number: ask again
+            }
+        }
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
+#include <limits>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -313,8 +664,13 @@ int main() {
 
     for (int attempt = 0; attempt < 5; attempt++) {
         int guess;
-        cout << "GUESS? ";
-        cin >> guess;
+        while (true) {
+            cout << "GUESS? ";
+            if (cin >> guess) break;
+            if (cin.eof()) return 0; // No more input: give up quietly
+            cin.clear(); // Not a number: throw away the line and ask again
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        }
 
         if (abs(frequency - guess) < 5) {
             cout << "YOU'VE DONE IT" << endl;
@@ -346,7 +702,7 @@ int main() {
         }
     }
 
-    cout << "DISASTER - YOU FAILED" << endl;
+    cout << "YOU TOOK TOO LONG." << endl;
     cout << "THE FREQ. WAS " << frequency << endl;
     return 0;
 }
