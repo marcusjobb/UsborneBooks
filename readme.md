@@ -44,7 +44,7 @@ These programs are adaptations of the original Usborne Computer Guides published
 Each Usborne book has its own folder, and each game from the book is stored as a separate Markdown file within that folder. The Markdown files include:
 
 - **The original story**
-- **Code translations**: Starting with C#, Python, Java and Go.
+- **Code translations**: C#, Python, Java and C++, plus object-oriented versions in C# and Java.
 - **Beginner-friendly explanations**
 - **Challenge suggestions**
 
@@ -69,7 +69,6 @@ Going forward, all conversions and fixes are done with Claude Code — no credit
 - **C#**: I am most familiar with C# and it is a good language for beginners. I love C#!
 - **Python**: Python is a great language for beginners and is very popular. I'm learning it.
 - **Java**: Java is a good language for beginners and is very popular. I like java, but I love C#.
-- **Go**: Go is a good language for beginners and is very popular. A student used it for a project.
 - **C++**: I used that a long time ago... but at the moment my nephew is learning it, so I added it.
 
 I did consider...
@@ -77,6 +76,7 @@ I did consider...
 - JavaScript: I might add it later.
 - Kotlin: But it's very similar to Java. So I skipped it.
 - R: Not sure if it's a good language for games. I might add it later.
+- Go: It was in for a while, but I removed it. Every language is one more version of every game to keep working.
 - PowerShell: Not for games but just for the fun of it. I might add it later.
 
 ## Contributing
