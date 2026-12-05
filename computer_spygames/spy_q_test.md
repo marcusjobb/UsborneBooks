@@ -18,24 +18,26 @@ You are allowed to discard some numbers if they won't fit by pressing D. The num
 ```plaintext
 SET grade = 5 (Trainee Spy)
 LOOP
-    SET discards_used = 0, positions = 10 empty slots
-    FOR each of 10 numbers to place
+    SET discards used = 0, positions = 10 empty slots
+    WHILE not all 10 positions are filled
+        SHOW the positions
         GENERATE random number 1-99
-        ASK player for a position (1-10) or D to discard
-        IF discard requested AND discards remaining THEN
-            use a discard, get a new number
-        ELSE
-            VALIDATE position is empty and keeps ascending order
-            IF invalid THEN end test as failure
-            PLACE number in chosen position
-    END FOR
-    IF all 10 placed correctly THEN
+        ASK for a position (1-10) or D to discard
+            IF D AND discards used < grade THEN use a discard, get a new number
+            IF D AND no discards left THEN print "YOU CAN'T!" and ask again
+            IF the position is already filled THEN print "ALREADY FULL" and ask again
+            IF the position is not 1-10 THEN ask again
+        PLACE the number
+        IF a lower number sits after it, or a higher number before it THEN
+            the round has failed
+    END WHILE
+    IF the round passed THEN
         grade decreases by 1
-        IF grade reaches 0 THEN announce Super Spy Award, end
-        ELSE announce promotion to new grade
+        IF grade reaches 0 THEN print "TERRIFIC - YOU HAVE REACHED THE GRADE OF SUPER SPY", end
+        ELSE print "WELL DONE, GO TO GRADE" and the new title
     ELSE
-        announce failure, grade stays the same
-    ASK "TRY AGAIN?"
+        print "WRONG! NOT GOOD ENOUGH", grade stays the same
+    ASK "DO YOU WANT TO TRY AGAIN? (Y/N)"
 END LOOP
 ```
 
@@ -45,30 +47,35 @@ END LOOP
 flowchart TD
     Start --> Init[Set grade to 5]
     Init --> NewTest[Reset discards used and 10 empty positions]
-    NewTest --> Gen[Generate random number 1-99]
+    NewTest --> Gen[Show positions and generate number 1-99]
     Gen --> AskPos[Ask for position or D to discard]
-    AskPos --> IsD{Discard requested?}
-    IsD -->|Yes, allowed| UseDiscard[Use a discard]
+    AskPos --> IsD{D pressed?}
+    IsD -->|Yes, discards left| UseDiscard[Use a discard]
     UseDiscard --> Gen
-    IsD -->|No| Validate{Position empty and order OK?}
-    Validate -->|No| Fail["Print: WRONG! NOT GOOD ENOUGH"]
-    Validate -->|Yes| Place[Place number]
-    Place --> More{All 10 placed?}
+    IsD -->|Yes, none left| Cant["Print: YOU CAN'T!"]
+    Cant --> AskPos
+    IsD -->|No| Empty{Position free?}
+    Empty -->|No| Full["Print: ALREADY FULL"]
+    Full --> AskPos
+    Empty -->|Yes| Order{Order still OK?}
+    Order -->|No| Fail["Print: WRONG! NOT GOOD ENOUGH"]
+    Order -->|Yes| More{All 10 placed?}
     More -->|No| Gen
     More -->|Yes| Promote{Grade reached 0?}
     Promote -->|Yes| Super["Print: TERRIFIC - SUPER SPY"]
-    Promote -->|No| WellDone[Announce promotion]
+    Promote -->|No| WellDone["Print: WELL DONE, GO TO GRADE"]
     Fail --> Again{Try again?}
-    Super --> End[End]
     WellDone --> Again
     Again -->|Yes| NewTest
-    Again -->|No| End
+    Again -->|No| End[End]
+    Super --> End
 ```
 
 ## Code
 
 <details>
 <summary>ZX-81 BASIC</summary>
+<!-- matches pdf -->
 
 ```basic
 10 DIM N(10):DIM N$(5)
@@ -132,9 +139,11 @@ flowchart TD
 
 <details>
 <summary>C#</summary>
+<!-- compiles ok -->
 
 ```csharp
 using System;
+using System.Globalization;
 
 class SpyQTest
 {
@@ -162,8 +171,9 @@ class SpyQTest
                 while (true)
                 {
                     Console.Write("Position (1-10) or D to discard: ");
-                    string input = Console.ReadLine()?.Trim().ToUpper();
-                    if (input == null) return;
+                    string? line = Console.ReadLine();
+                    if (line is null) return; // No more input: give up quietly
+                    string input = line.Trim().ToUpper();
 
                     if (input == "D")
                     {
@@ -176,7 +186,7 @@ class SpyQTest
                         continue;
                     }
 
-                    if (!int.TryParse(input, out int p) || p < 1 || p > 10)
+                    if (!int.TryParse(input, NumberStyles.None, CultureInfo.InvariantCulture, out int p) || p < 1 || p > 10)
                         continue;
                     if (positions[p] > 0)
                     {
@@ -218,8 +228,8 @@ class SpyQTest
             }
 
             Console.Write("\nDo you want to try again? (Y/N): ");
-            string again = Console.ReadLine()?.Trim().ToUpper();
-            if (again != "Y") return;
+            string? again = Console.ReadLine();
+            if (again is null || again.Trim().ToUpper() != "Y") return;
         }
     }
 
@@ -235,7 +245,262 @@ class SpyQTest
 </details>
 
 <details>
+<summary>C# (OOP)</summary>
+<!-- compiles ok -->
+
+The same test, rebuilt with one class per file. The `Board` knows the ten positions and whether the order still holds, `SpyRank` keeps track of your grade (and how many numbers you may discard), and `SpyQTest` runs the rounds. The keyboard hides behind `IPlayerInput`. Refactoring doesn't mean less code, it means code that is easier to change.
+
+Run it with `dotnet run`, or `dotnet run -- 42` to get the same numbers again.
+
+#### Program.cs
+
+```csharp
+// Pick a seed to replay the same numbers: dotnet run -- 42
+var random = args.Length > 0 ? new Random(int.Parse(args[0])) : new Random();
+
+var test = new SpyQTest(new NumberDealer(random), new ConsoleInput());
+test.Run();
+```
+
+#### SpyQTest.cs
+
+```csharp
+// The test itself: fill ten positions in order, one grade at a time.
+public class SpyQTest(NumberDealer dealer, IPlayerInput input)
+{
+    private readonly SpyRank rank = new();
+    private bool failedLastRound;
+
+    public void Run()
+    {
+        while (true)
+        {
+            bool? passed = PlayRound();
+            if (passed is null) return; // No more input: give up quietly
+
+            if (passed == true)
+            {
+                if (rank.Promote())
+                {
+                    Console.WriteLine("TERRIFIC - YOU HAVE REACHED");
+                    Console.WriteLine("THE GRADE OF SUPER SPY");
+                    return;
+                }
+                Console.WriteLine($"WELL DONE, GO TO GRADE {rank.Grade}");
+                Console.WriteLine($"YOU ARE NOW A {rank.Title}");
+                failedLastRound = false;
+            }
+            else
+            {
+                Console.WriteLine("WRONG! NOT GOOD ENOUGH");
+                Console.WriteLine($"YOU ARE STILL A {rank.Title}");
+                failedLastRound = true;
+            }
+
+            Console.WriteLine();
+            if (input.AskYesNo("Do you want to try again? (Y/N):") != true) return;
+        }
+    }
+
+    // True if all ten numbers ended up in order, false if one didn't, null if input ran out
+    private bool? PlayRound()
+    {
+        var board = new Board();
+        int discardsUsed = 0;
+
+        while (!board.IsFull)
+        {
+            ShowBoard(board);
+            int number = dealer.Next();
+            Console.WriteLine($"\nWhere will you put {number}?");
+
+            while (true)
+            {
+                Move? move = input.AskForMove("Position (1-10) or D to discard:");
+                if (move is null) return null;
+
+                if (move.IsDiscard)
+                {
+                    if (discardsUsed < rank.DiscardsAllowed)
+                    {
+                        discardsUsed++;
+                        break;
+                    }
+                    Console.WriteLine("YOU CAN'T!");
+                    continue;
+                }
+
+                PlaceResult result = board.TryPlace(move.Position, number);
+                if (result == PlaceResult.AlreadyFull)
+                {
+                    Console.WriteLine("ALREADY FULL");
+                    continue;
+                }
+                if (result == PlaceResult.OutOfOrder) return false;
+                break;
+            }
+        }
+
+        return true;
+    }
+
+    private void ShowBoard(Board board)
+    {
+        string still = failedLastRound ? "STILL" : "";
+        Console.WriteLine($"\nYOU ARE {still} A {rank.Title}\n");
+        board.Show();
+    }
+}
+```
+
+#### Board.cs
+
+```csharp
+// Ten numbered positions. A number may only go where the order still holds.
+public class Board
+{
+    public const int Size = 10;
+    private readonly int[] slots = new int[Size + 1]; // 0 means empty, index 0 unused
+    private int filled;
+
+    public bool IsFull => filled == Size;
+
+    public PlaceResult TryPlace(int position, int number)
+    {
+        if (slots[position] != 0) return PlaceResult.AlreadyFull;
+
+        slots[position] = number;
+        filled++;
+        return IsInOrder(position, number) ? PlaceResult.Placed : PlaceResult.OutOfOrder;
+    }
+
+    private bool IsInOrder(int position, int number)
+    {
+        for (int i = position; i <= Size; i++)
+            if (slots[i] != 0 && slots[i] < number) return false;
+        for (int i = 1; i <= position; i++)
+            if (slots[i] != 0 && slots[i] > number) return false;
+        return true;
+    }
+
+    public void Show()
+    {
+        for (int i = 1; i <= Size; i++)
+            Console.WriteLine(slots[i] != 0 ? $"{i} {slots[i]}" : $"{i}");
+    }
+}
+```
+
+#### PlaceResult.cs
+
+```csharp
+public enum PlaceResult
+{
+    Placed,
+    AlreadyFull,
+    OutOfOrder,
+}
+```
+
+#### SpyRank.cs
+
+```csharp
+// Your grade at Spy School. Grade 5 is the bottom, grade 0 is Super Spy.
+// The number of discards you get is the same as your grade.
+public class SpyRank
+{
+    private static readonly string[] Titles = { "", "VIS", "SPY", "JUNIOR SPY", "SPYING ASSISTANT", "TRAINEE SPY" };
+
+    public int Grade { get; private set; } = 5;
+    public string Title => Titles[Grade];
+    public int DiscardsAllowed => Grade;
+
+    // Moves up one grade. Returns true when you have reached Super Spy.
+    public bool Promote()
+    {
+        Grade--;
+        return Grade == 0;
+    }
+}
+```
+
+#### NumberDealer.cs
+
+```csharp
+// Hands out the numbers to sort, 1 to 99.
+public class NumberDealer(Random random)
+{
+    public int Next() => random.Next(1, 100);
+}
+```
+
+#### Move.cs
+
+```csharp
+// What the player wants to do with the number: discard it, or put it somewhere.
+public record Move(bool IsDiscard, int Position)
+{
+    public static Move Discard() => new(true, 0);
+    public static Move PlaceAt(int position) => new(false, position);
+}
+```
+
+#### IPlayerInput.cs
+
+```csharp
+// The test only needs "where does it go?" and "again?". Where the answers come
+// from (keyboard, test, a suspiciously good trainee) is somebody else's problem.
+public interface IPlayerInput
+{
+    // Returns null when there is no more input
+    Move? AskForMove(string question);
+
+    // Returns null when there is no more input
+    bool? AskYesNo(string question);
+}
+```
+
+#### ConsoleInput.cs
+
+```csharp
+using System.Globalization;
+
+public class ConsoleInput : IPlayerInput
+{
+    public Move? AskForMove(string question)
+    {
+        while (true)
+        {
+            Console.Write($"{question} ");
+            string? answer = Console.ReadLine();
+            if (answer is null) return null;
+
+            answer = answer.Trim().ToUpper();
+            if (answer == "D") return Move.Discard();
+
+            if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out int position)
+                && position >= 1 && position <= Board.Size)
+                return Move.PlaceAt(position);
+
+            // Anything else: just ask again, like the original did
+        }
+    }
+
+    public bool? AskYesNo(string question)
+    {
+        Console.Write($"{question} ");
+        string? answer = Console.ReadLine();
+        if (answer is null) return null;
+        return answer.Trim().ToUpper() == "Y";
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>Python</summary>
+<!-- compiles ok -->
 
 ```python
 import random
@@ -266,7 +531,10 @@ def spy_q_test():
             print(f"\nWhere will you put {m}?")
 
             while True:
-                choice = input("Position (1-10) or D to discard: ").strip().upper()
+                try:
+                    choice = input("Position (1-10) or D to discard: ").strip().upper()
+                except EOFError:
+                    return  # No more input: give up quietly
 
                 if choice == "D":
                     if discards_used < grade:
@@ -275,7 +543,7 @@ def spy_q_test():
                     print("YOU CAN'T!")
                     continue
 
-                if not choice.isdigit():
+                if not (choice.isascii() and choice.isdigit()):
                     continue
                 p = int(choice)
                 if p < 1 or p > 10:
@@ -313,7 +581,10 @@ def spy_q_test():
             print(f"YOU ARE STILL A {GRADES[grade]}")
             status = "STILL"
 
-        again = input("\nDo you want to try again? (Y/N): ").strip().upper()
+        try:
+            again = input("\nDo you want to try again? (Y/N): ").strip().upper()
+        except EOFError:
+            return
         if again != "Y":
             return
 
@@ -325,6 +596,7 @@ if __name__ == "__main__":
 
 <details>
 <summary>Java</summary>
+<!-- compiles ok -->
 
 ```java
 import java.util.Random;
@@ -425,14 +697,293 @@ public class SpyQTest {
 </details>
 
 <details>
+<summary>Java (OOP)</summary>
+<!-- compiles ok -->
+
+The same design as the C# OOP version, one class per file. Compile and run with `javac *.java && java Main`, or `java Main 42` to get the same numbers again.
+
+#### Main.java
+
+```java
+import java.util.Random;
+
+public class Main {
+    // Pick a seed to replay the same numbers: java Main 42
+    public static void main(String[] args) {
+        Random random = args.length > 0 ? new Random(Long.parseLong(args[0])) : new Random();
+
+        SpyQTest test = new SpyQTest(new NumberDealer(random), new ConsoleInput());
+        test.run();
+    }
+}
+```
+
+#### SpyQTest.java
+
+```java
+import java.util.Optional;
+
+// The test itself: fill ten positions in order, one grade at a time.
+public class SpyQTest {
+    private final NumberDealer dealer;
+    private final PlayerInput input;
+    private final SpyRank rank = new SpyRank();
+    private boolean failedLastRound = false;
+
+    public SpyQTest(NumberDealer dealer, PlayerInput input) {
+        this.dealer = dealer;
+        this.input = input;
+    }
+
+    public void run() {
+        while (true) {
+            Optional<Boolean> passed = playRound();
+            if (passed.isEmpty()) return; // No more input: give up quietly
+
+            if (passed.get()) {
+                if (rank.promote()) {
+                    System.out.println("TERRIFIC - YOU HAVE REACHED");
+                    System.out.println("THE GRADE OF SUPER SPY");
+                    return;
+                }
+                System.out.println("WELL DONE, GO TO GRADE " + rank.grade());
+                System.out.println("YOU ARE NOW A " + rank.title());
+                failedLastRound = false;
+            } else {
+                System.out.println("WRONG! NOT GOOD ENOUGH");
+                System.out.println("YOU ARE STILL A " + rank.title());
+                failedLastRound = true;
+            }
+
+            System.out.println();
+            Optional<Boolean> again = input.askYesNo("Do you want to try again? (Y/N):");
+            if (again.isEmpty() || !again.get()) return;
+        }
+    }
+
+    // True if all ten numbers ended up in order, false if one didn't, empty if input ran out
+    private Optional<Boolean> playRound() {
+        Board board = new Board();
+        int discardsUsed = 0;
+
+        while (!board.isFull()) {
+            showBoard(board);
+            int number = dealer.next();
+            System.out.println("\nWhere will you put " + number + "?");
+
+            while (true) {
+                Optional<Move> answer = input.askForMove("Position (1-10) or D to discard:");
+                if (answer.isEmpty()) return Optional.empty();
+                Move move = answer.get();
+
+                if (move.isDiscard()) {
+                    if (discardsUsed < rank.discardsAllowed()) {
+                        discardsUsed++;
+                        break;
+                    }
+                    System.out.println("YOU CAN'T!");
+                    continue;
+                }
+
+                PlaceResult result = board.tryPlace(move.position(), number);
+                if (result == PlaceResult.ALREADY_FULL) {
+                    System.out.println("ALREADY FULL");
+                    continue;
+                }
+                if (result == PlaceResult.OUT_OF_ORDER) return Optional.of(false);
+                break;
+            }
+        }
+
+        return Optional.of(true);
+    }
+
+    private void showBoard(Board board) {
+        String still = failedLastRound ? "STILL" : "";
+        System.out.println("\nYOU ARE " + still + " A " + rank.title() + "\n");
+        board.show();
+    }
+}
+```
+
+#### Board.java
+
+```java
+// Ten numbered positions. A number may only go where the order still holds.
+public class Board {
+    public static final int SIZE = 10;
+    private final int[] slots = new int[SIZE + 1]; // 0 means empty, index 0 unused
+    private int filled = 0;
+
+    public boolean isFull() {
+        return filled == SIZE;
+    }
+
+    public PlaceResult tryPlace(int position, int number) {
+        if (slots[position] != 0) return PlaceResult.ALREADY_FULL;
+
+        slots[position] = number;
+        filled++;
+        return isInOrder(position, number) ? PlaceResult.PLACED : PlaceResult.OUT_OF_ORDER;
+    }
+
+    private boolean isInOrder(int position, int number) {
+        for (int i = position; i <= SIZE; i++)
+            if (slots[i] != 0 && slots[i] < number) return false;
+        for (int i = 1; i <= position; i++)
+            if (slots[i] != 0 && slots[i] > number) return false;
+        return true;
+    }
+
+    public void show() {
+        for (int i = 1; i <= SIZE; i++)
+            System.out.println(slots[i] != 0 ? i + " " + slots[i] : String.valueOf(i));
+    }
+}
+```
+
+#### PlaceResult.java
+
+```java
+public enum PlaceResult {
+    PLACED,
+    ALREADY_FULL,
+    OUT_OF_ORDER
+}
+```
+
+#### SpyRank.java
+
+```java
+// Your grade at Spy School. Grade 5 is the bottom, grade 0 is Super Spy.
+// The number of discards you get is the same as your grade.
+public class SpyRank {
+    private static final String[] TITLES = { "", "VIS", "SPY", "JUNIOR SPY", "SPYING ASSISTANT", "TRAINEE SPY" };
+
+    private int grade = 5;
+
+    public int grade() { return grade; }
+    public String title() { return TITLES[grade]; }
+    public int discardsAllowed() { return grade; }
+
+    // Moves up one grade. Returns true when you have reached Super Spy.
+    public boolean promote() {
+        grade--;
+        return grade == 0;
+    }
+}
+```
+
+#### NumberDealer.java
+
+```java
+import java.util.Random;
+
+// Hands out the numbers to sort, 1 to 99.
+public class NumberDealer {
+    private final Random random;
+
+    public NumberDealer(Random random) {
+        this.random = random;
+    }
+
+    public int next() {
+        return random.nextInt(1, 100);
+    }
+}
+```
+
+#### Move.java
+
+```java
+// What the player wants to do with the number: discard it, or put it somewhere.
+public record Move(boolean isDiscard, int position) {
+    public static Move discard() { return new Move(true, 0); }
+    public static Move placeAt(int position) { return new Move(false, position); }
+}
+```
+
+#### PlayerInput.java
+
+```java
+import java.util.Optional;
+
+// The test only needs "where does it go?" and "again?". Where the answers come
+// from (keyboard, test, a suspiciously good trainee) is somebody else's problem.
+public interface PlayerInput {
+    // Empty when there is no more input
+    Optional<Move> askForMove(String question);
+
+    // Empty when there is no more input
+    Optional<Boolean> askYesNo(String question);
+}
+```
+
+#### ConsoleInput.java
+
+```java
+import java.util.Optional;
+import java.util.Scanner;
+
+public class ConsoleInput implements PlayerInput {
+    private final Scanner scanner = new Scanner(System.in);
+
+    @Override
+    public Optional<Move> askForMove(String question) {
+        while (true) {
+            System.out.print(question + " ");
+            if (!scanner.hasNextLine()) return Optional.empty();
+
+            String answer = scanner.nextLine().trim().toUpperCase();
+            if (answer.equals("D")) return Optional.of(Move.discard());
+
+            if (answer.matches("[0-9]{1,2}")) {
+                int position = Integer.parseInt(answer);
+                if (position >= 1 && position <= Board.SIZE)
+                    return Optional.of(Move.placeAt(position));
+            }
+            // Anything else: just ask again, like the original did
+        }
+    }
+
+    @Override
+    public Optional<Boolean> askYesNo(String question) {
+        System.out.print(question + " ");
+        if (!scanner.hasNextLine()) return Optional.empty();
+        return Optional.of(scanner.nextLine().trim().toUpperCase().equals("Y"));
+    }
+}
+```
+
+</details>
+
+<details>
 <summary>C++</summary>
+<!-- compiles ok -->
 
 ```cpp
 #include <iostream>
 #include <string>
 #include <cstdlib>
 #include <ctime>
-#include <algorithm>
+#include <cctype>
+
+// Trim spaces and make upper case, so " d " works like "D"
+std::string clean(std::string text) {
+    text.erase(0, text.find_first_not_of(" \t\r"));
+    text.erase(text.find_last_not_of(" \t\r") + 1);
+    for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return text;
+}
+
+// A position is one or two digits and nothing else ("3abc" and "2.5" are not)
+bool parsePosition(const std::string& text, int& position) {
+    if (text.empty() || text.size() > 2) return false;
+    for (char c : text)
+        if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+    position = std::stoi(text);
+    return true;
+}
 
 std::string grades[6] = { "", "VIS", "SPY", "JUNIOR SPY", "SPYING ASSISTANT", "TRAINEE SPY" };
 
@@ -445,7 +996,7 @@ void showBoard(int positions[11], int grade, const std::string& status) {
 }
 
 int main() {
-    srand(time(0));
+    srand(static_cast<unsigned>(time(0)));
     int grade = 5;
     std::string status = "";
 
@@ -463,8 +1014,8 @@ int main() {
             while (true) {
                 std::cout << "Position (1-10) or D to discard: ";
                 std::string input;
-                if (!std::getline(std::cin, input)) return 0;
-                std::transform(input.begin(), input.end(), input.begin(), ::toupper);
+                if (!std::getline(std::cin, input)) return 0; // No more input: give up quietly
+                input = clean(input);
 
                 if (input == "D") {
                     if (discardsUsed < grade) {
@@ -476,12 +1027,7 @@ int main() {
                 }
 
                 int p;
-                try {
-                    p = std::stoi(input);
-                } catch (...) {
-                    continue;
-                }
-                if (p < 1 || p > 10) continue;
+                if (!parsePosition(input, p) || p < 1 || p > 10) continue;
                 if (positions[p] > 0) {
                     std::cout << "ALREADY FULL" << std::endl;
                     continue;
@@ -519,8 +1065,7 @@ int main() {
         std::cout << "\nDo you want to try again? (Y/N): ";
         std::string again;
         if (!std::getline(std::cin, again)) return 0;
-        std::transform(again.begin(), again.end(), again.begin(), ::toupper);
-        if (again != "Y") return 0;
+        if (clean(again) != "Y") return 0;
     }
 }
 ```
