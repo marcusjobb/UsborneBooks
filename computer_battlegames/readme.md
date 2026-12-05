@@ -4,7 +4,7 @@
 
 _Computer Battlegames_ is one of the classic Usborne computer books from the 1980s, featuring a collection of exciting, action-packed games that introduced kids and adults alike to the world of programming. Originally written for early home computers like the ZX-81 and Commodore 64, the book made programming approachable and fun through engaging stories and challenges.
 
-![Computer Battlegames Cover](./img/Usborne-Computer_Battlegames00.png)
+![Computer Battlegames Cover](./img/cover.jpg)
 
 ## Games Included
 
