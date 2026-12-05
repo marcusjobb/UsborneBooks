@@ -82,14 +82,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Death Valley, sida 1 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0023.jpg)  
-![Death Valley, sida 2 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0024.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -318,76 +310,6 @@ public class DeathValley {
         System.out.println("Well done! You made it through Death Valley.");
         scanner.close();
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	fmt.Println("Death Valley")
-	var steps int
-	const maxSteps = 200
-
-	var width int
-	fmt.Print("Width? ")
-	fmt.Scan(&width)
-
-	left := width / 2
-	middle := width
-	right := width
-
-	for steps < maxSteps {
-		change := rand.Intn(3) - 1
-		if left+change < 0 || right+change > 20 {
-			continue
-		}
-
-		left += change
-		middle -= change
-		right += change
-
-		fmt.Printf("%sI\n", spaces(left))
-		fmt.Printf("%s*\n", spaces(middle))
-		fmt.Printf("%sI\n", spaces(right))
-
-		var move string
-		fmt.Print("Move (Q/P): ")
-		fmt.Scan(&move)
-
-		if move == "Q" {
-			middle--
-			right++
-		} else if move == "P" {
-			middle++
-			right--
-		}
-
-		if middle < 1 || right < 1 {
-			fmt.Println("You crashed into the wall and disintegrated.")
-			return
-		}
-
-		steps++
-	}
-
-	fmt.Println("Well done! You made it through Death Valley.")
-}
-
-func spaces(n int) string {
-	return fmt.Sprintf("%*s", n, "")
 }
 ```
 
