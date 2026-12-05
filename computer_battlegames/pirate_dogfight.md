@@ -59,14 +59,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Pirate Dogfight, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames20.png)  
-![Pirate Dogfight, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames21.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -237,73 +229,6 @@ public class PirateDogfight {
             System.out.println("YOU LOST SIGHT OF HIM");
         }
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	fmt.Println("PIRATE DOGFIGHT")
-
-	rand.Seed(time.Now().UnixNano())
-	speed := rand.Intn(11) - 5
-	distance := rand.Intn(4) - 2
-
-	for abs(distance) <= 20 {
-		fmt.Print("YOU ARE ")
-		if distance < 0 {
-			fmt.Println("BEHIND")
-		} else if distance > 0 {
-			fmt.Println("AHEAD")
-		} else {
-			fmt.Println("LEVEL")
-		}
-
-		fmt.Print("YOU ARE GOING ")
-		if speed > 0 {
-			fmt.Println("FASTER")
-		} else if speed < 0 {
-			fmt.Println("SLOWER")
-		} else {
-			fmt.Println("SAME")
-		}
-
-		var input string
-		fmt.Print("Press A to accelerate, D to decelerate, F to fire: ")
-		fmt.Scan(&input)
-
-		if input == "A" {
-			speed++
-		} else if input == "D" {
-			speed--
-		} else if input == "F" && distance == 0 {
-			fmt.Println("YOU HIT HIM!")
-			return
-		}
-
-		distance -= speed
-	}
-
-	fmt.Println("YOU LOST SIGHT OF HIM")
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }
 ```
 
