@@ -4,7 +4,7 @@
 
 _Computer Spy Games_ is one of the classic Usborne computer books from the 1980s, putting kids and adults in the shoes of a secret agent — sending coded messages, tailing enemy spies, and pulling off a full rendezvous mission against the clock. Originally written for early home computers like the ZX-81 and Commodore 64, the book made programming approachable and fun through spy-themed stories and challenges.
 
-![Computer Spy Games Cover](./img/Usborne-Computer_SpyGames00.png)
+![Computer Spy Games Cover](./img/cover.jpg)
 
 ## Games Included
 
