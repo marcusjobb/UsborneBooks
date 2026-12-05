@@ -55,14 +55,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Intergalactic Games, sida 7 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0007.jpg)  
-![Intergalactic Games, sida 8 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0008.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -250,66 +242,6 @@ public class IntergalacticGames {
         System.out.println("YOU'VE FAILED");
         System.out.println("YOU'RE FIRED");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "fmt"
-    "math"
-    "math/rand"
-    "time"
-)
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    height := rand.Intn(100) + 1 // Random height between 1 and 100
-
-    fmt.Println("INTERGALACTIC GAMES")
-    fmt.Println("YOU MUST LAUNCH A SATELLITE")
-    fmt.Printf("TO A HEIGHT OF %d\n", height)
-
-    for attempts := 1; attempts <= 8; attempts++ {
-        var angle, speed float64
-        fmt.Print("ENTER ANGLE (0-90): ")
-        fmt.Scan(&angle)
-        fmt.Print("ENTER SPEED (0-40000): ")
-        fmt.Scan(&speed)
-
-        correctAngle := math.Atan(float64(height)/3.0) * (180 / math.Pi)
-        correctSpeed := 3000 * math.Sqrt(float64(height)+(1.0/float64(height)))
-
-        angleDeviation := angle - correctAngle
-        speedDeviation := speed - correctSpeed
-
-        if math.Abs(angleDeviation) < 2 && math.Abs(speedDeviation) < 100 {
-            fmt.Println("YOU'VE DONE IT")
-            fmt.Println("NCTV WINS-THANKS TO YOU")
-            return
-        }
-
-        if angleDeviation < -2 {
-            fmt.Println("TOO SHALLOW")
-        } else if angleDeviation > 2 {
-            fmt.Println("TOO STEEP")
-        }
-
-        if speedDeviation < -100 {
-            fmt.Println("TOO SLOW")
-        } else if speedDeviation > 100 {
-            fmt.Println("TOO FAST")
-        }
-    }
-
-    fmt.Println("YOU'VE FAILED")
-    fmt.Println("YOU'RE FIRED")
 }
 ```
 
