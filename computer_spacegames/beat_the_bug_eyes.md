@@ -51,14 +51,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Beat the Bug Eyes, sida 11 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0011.jpg)  
-![Beat the Bug Eyes, sida 12 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0012.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -217,49 +209,6 @@ public class BugEyes {
 
         System.out.println("YOU BLASTED " + score + "/10 BUGS");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/rand"
-    "time"
-)
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    score := 0
-
-    fmt.Println("BUG EYES")
-
-    for t := 1; t <= 10; t++ {
-        fmt.Print("\033[H\033[J") // Clear screen
-        time.Sleep(time.Duration(rand.Intn(1000)+500) * time.Millisecond) // Random delay
-
-        bugPosition := rand.Intn(4) + 1
-        fmt.Printf("BUG AT POSITION %d\n", bugPosition)
-
-        var playerInput int
-        fmt.Print("PRESS 1-4: ")
-        fmt.Scan(&playerInput)
-
-        if playerInput == bugPosition {
-            score++
-            fmt.Println("HIT!")
-        } else {
-            fmt.Println("MISS!")
-        }
-    }
-
-    fmt.Printf("YOU BLASTED %d/10 BUGS\n", score)
 }
 ```
 
