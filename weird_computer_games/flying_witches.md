@@ -51,14 +51,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Flying Witches, sida 1 — Usborne Weird Computer Games](./img/weird-computer-games_page-0011.jpg)  
-![Flying Witches, sida 2 — Usborne Weird Computer Games](./img/weird-computer-games_page-0012.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -279,64 +271,6 @@ public class FlyingWitches {
         } else {
             System.out.println("You tumble from your broom and Catnip is unimpressed...");
         }
-    }
-}
-```
-
-</details>
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "bufio"
-    "fmt"
-    "math/rand"
-    "os"
-    "strings"
-    "time"
-)
-
-type obstacle struct {
-    prompt  string
-    safe    string
-}
-
-var obstacles = []obstacle{
-    {"Low branch ahead!", "U"},
-    {"Chimney stack incoming!", "D"},
-    {"Storm gust!", "F"},
-}
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    reader := bufio.NewReader(os.Stdin)
-    lives := 3
-    segments := 6
-
-    for lives > 0 && segments > 0 {
-        ob := obstacles[rand.Intn(len(obstacles))]
-        fmt.Printf("\nLives: %d | Segments left: %d\n", lives, segments)
-        fmt.Println(ob.prompt)
-        fmt.Print("React (U/D/F): ")
-        line, _ := reader.ReadString('\n')
-        move := strings.ToUpper(strings.TrimSpace(line))
-
-        if move == ob.safe {
-            segments--
-            fmt.Println("Catnip purrs — perfect manoeuvre!")
-        } else {
-            lives--
-            fmt.Println("You wobble and lose a broomstick!")
-        }
-    }
-
-    if segments == 0 {
-        fmt.Println("You swoop onto Mount Screech victorious!")
-    } else {
-        fmt.Println("You tumble from the sky. Better luck next Walpurgis Night.")
     }
 }
 ```
