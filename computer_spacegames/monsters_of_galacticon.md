@@ -62,14 +62,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Monsters of Galacticon, sida 15 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0015.jpg)  
-![Monsters of Galacticon, sida 16 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0016.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -277,60 +269,6 @@ public class MonstersOfGalacticon {
 
         System.out.println("YOU HAVE SURVIVED TO CONQUER GALACTICON");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	monsters := []string{"Sulfamicor", "Flamgondar", "Balnolotin", "Golander"}
-	groupSize := 5
-
-	fmt.Println("MONSTERS OF GALACTICON")
-
-	for turn := 1; turn <= 8; turn++ {
-		fmt.Println("\nMONSTER COMING...")
-		monster := monsters[rand.Intn(len(monsters))]
-		fmt.Printf("IT'S A %s\n", monster)
-		fmt.Print("WHICH WEAPON? (R,S OR T): ")
-		var weapon string
-		fmt.Scan(&weapon)
-
-		weaponEffectiveness := int(weapon[0]) - 'R' + 1 + rand.Intn(len(monsters))
-		if weaponEffectiveness > 3 {
-			weaponEffectiveness -= 3
-		}
-
-		if weaponEffectiveness == 2 {
-			fmt.Println("YOU'VE KILLED IT")
-		} else {
-			fmt.Println("NO EFFECT")
-			if rand.Float64() > 0.4 {
-				fmt.Printf("YOU ANGERED THE %s AND IT KILLED ONE OF YOUR GROUP\n", monster)
-				groupSize--
-			}
-
-			if groupSize <= 0 {
-				fmt.Println("YOU'RE ALL DEAD")
-				return
-			}
-		}
-	}
-
-	fmt.Println("YOU HAVE SURVIVED TO CONQUER GALACTICON")
 }
 ```
 
