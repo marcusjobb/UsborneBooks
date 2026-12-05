@@ -13,47 +13,60 @@ You are piloting a fighter jet against the infamous Sky Pirate. The pirate moves
 ```plaintext
 START
 PRINT "PIRATE DOGFIGHT"
-SET speed (V) randomly between -5 and 5
-SET distance (S) randomly between -2 and 1
-LOOP UNTIL distance > 20:
-    DISPLAY "YOU ARE" POSITION RELATIVE TO PIRATE
-    DISPLAY "YOU ARE GOING" SPEED RELATIVE TO PIRATE
-    WAIT FOR PLAYER INPUT (A/D/F)
+SET relative speed V randomly between -5 and 5
+SET distance S randomly between -3 and -1 (you start behind him)
 
-    IF A THEN INCREASE SPEED
-    IF D THEN DECREASE SPEED
-    IF F AND distance = 0 THEN
-        PRINT "YOU HIT HIM!"
-        END GAME
-    END IF
-
-    UPDATE distance
-
-    IF distance > 20 THEN
+LOOP:
+    IF distance is more than 20 either way THEN
         PRINT "YOU LOST SIGHT OF HIM"
         END GAME
-    END IF
 
-PRINT "YOU HIT HIM!"
-END
+    DISPLAY "YOU ARE" BEHIND / AHEAD / LEVEL
+    DISPLAY "YOU ARE GOING" FASTER / SLOWER / SAME
+
+    READ a key without waiting (A/D/F)
+    IF A THEN increase speed by 1
+    IF D THEN decrease speed by 1
+    IF F AND you are level THEN
+        IF speed difference is 2 or more THEN
+            PRINT "YOU ONLY MANAGED TO SCARE HIM."
+            SET distance S randomly between -3 and -1 again (speed is kept)
+            CONTINUE LOOP
+        ELSE IF random number is 0.7 or less THEN
+            PRINT "YOU SHOT HIM DOWN"
+            END GAME
+        ELSE
+            PRINT "HE SHOT FIRST"
+            END GAME
+
+    ADD speed to distance
+    WAIT a moment
+END LOOP
 ```
 
 ## Flowchart
 
 ```mermaid
 graph TD
-    Start --> Display[Display 'PIRATE DOGFIGHT']
-    Display --> InitVariables[Initialize speed V and distance S]
-    InitVariables --> CheckDistance[Check if distance > 20]
-    CheckDistance -->|Yes| Lost[Print 'YOU LOST SIGHT OF HIM' and End]
-    CheckDistance -->|No| PlayerInput[Wait for player input A/D/F]
-    PlayerInput --> AdjustSpeed[Adjust speed based on input]
-    AdjustSpeed --> CheckHit[Check if player fired and distance = 0]
-    CheckHit -->|Yes| Success[Print 'YOU HIT HIM!' and End]
-    CheckHit -->|No| UpdateDistance[Update distance based on speed]
-    UpdateDistance --> CheckDistance
+    Start --> Title[Print 'PIRATE DOGFIGHT']
+    Title --> Speed[Random speed V from -5 to 5]
+    Speed --> Place[Random distance S from -3 to -1]
+    Place --> Far{Distance more than 20?}
+    Far -->|Yes| Lost[Print 'YOU LOST SIGHT OF HIM']
+    Far -->|No| Show[Show behind/ahead/level and faster/slower/same]
+    Show --> Key[Read key A/D/F]
+    Key --> Fire{F pressed and level?}
+    Fire -->|No| Move[Adjust speed for A/D, add speed to distance, wait]
+    Move --> Far
+    Fire -->|Yes| Steady{Speed difference below 2?}
+    Steady -->|No| Scare[Print 'YOU ONLY MANAGED TO SCARE HIM.']
+    Scare --> Place
+    Steady -->|Yes| Luck{Random 0.7 or less?}
+    Luck -->|Yes| Down[Print 'YOU SHOT HIM DOWN']
+    Luck -->|No| First[Print 'HE SHOT FIRST']
     Lost --> End[End]
-    Success --> End
+    Down --> End
+    First --> End
 ```
 
 ## Code
