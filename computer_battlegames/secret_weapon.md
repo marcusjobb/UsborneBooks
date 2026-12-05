@@ -64,14 +64,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Secret Weapon, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames16.png)  
-![Secret Weapon, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames17.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -252,57 +244,6 @@ public class SecretWeapon {
 
         System.out.println("THE ROBOTS HAVE SEEN YOU - AGGHHHH.....");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	fmt.Println("SECRET WEAPON")
-
-	var difficulty int
-	for difficulty < 4 {
-		fmt.Print("ENTER DIFFICULTY (minimum 4): ")
-		fmt.Scan(&difficulty)
-	}
-
-	targetX := rand.Intn(difficulty) + 1
-	targetY := rand.Intn(difficulty) + 1
-
-	for g := 1; g <= difficulty+5; g++ {
-		var guessX, guessY int
-		fmt.Print("GUESS X: ")
-		fmt.Scan(&guessX)
-		fmt.Print("GUESS Y: ")
-		fmt.Scan(&guessY)
-
-		distance := math.Sqrt(math.Pow(float64(targetX-guessX), 2) + math.Pow(float64(targetY-guessY), 2))
-
-		if distance == 0 {
-			fmt.Printf("YOU DESTROYED IT IN %d GOES!\n", g)
-			return
-		} else if distance < 3 {
-			fmt.Println("CLOSE")
-		} else {
-			fmt.Println("NOT EVEN CLOSE")
-		}
-	}
-
-	fmt.Println("THE ROBOTS HAVE SEEN YOU - AGGHHHH.....")
 }
 ```
 
