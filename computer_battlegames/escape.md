@@ -80,14 +80,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Escape!, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames18.png)  
-![Escape!, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames19.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -296,68 +288,6 @@ public class Escape {
         System.out.println("DISASTER - YOU FAILED");
         System.out.printf("THE FREQ. WAS %d\n", frequency);
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	fmt.Println("ESCAPE!")
-	rand.Seed(time.Now().UnixNano())
-	frequency := rand.Intn(100) + 1
-	lowWarning := 1
-	highWarning := 1
-
-	for attempt := 0; attempt < 5; attempt++ {
-		var guess int
-		fmt.Print("GUESS? ")
-		fmt.Scan(&guess)
-
-		if math.Abs(float64(frequency-guess)) < 5 {
-			fmt.Println("YOU'VE DONE IT")
-			return
-		}
-
-		if guess < frequency {
-			if frequency-guess > 40 {
-				if lowWarning == 2 {
-					fmt.Println("THE BUILDING COLLAPSED")
-					return
-				}
-				fmt.Println("TOO LOW...CAREFUL")
-				lowWarning = 2
-			} else {
-				fmt.Println("NO VISIBLE EFFECT")
-			}
-		} else {
-			if guess-frequency > 40 {
-				if highWarning == 2 {
-					fmt.Println("YOUR HEAD ACHES - GIVE UP")
-					return
-				}
-				fmt.Println("TOO HIGH...OUCH")
-				highWarning = 2
-			} else {
-				fmt.Println("NO VISIBLE EFFECT")
-			}
-		}
-	}
-
-	fmt.Println("DISASTER - YOU FAILED")
-	fmt.Printf("THE FREQ. WAS %d\n", frequency)
 }
 ```
 
