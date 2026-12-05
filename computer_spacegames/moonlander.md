@@ -49,14 +49,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Moonlander, sida 13 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0013.jpg)  
-![Moonlander, sida 14 — Usborne Computer Spacegames](./img/computer-spacegames_pages-to-jpg-0014.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -223,57 +215,6 @@ public class Moonlander {
 
         System.out.println("OUT OF FUEL. CRASH!");
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math"
-)
-
-func main() {
-	time, height, velocity, fuel := 0, 500, 120, 120
-	fmt.Println("MOONLANDER")
-
-	for fuel > 0 && height > 0 {
-		fmt.Printf("TIME: %d HEIGHT: %d VEL.: %d FUEL: %d\n", time, height, velocity, fuel)
-		var burn int
-		fmt.Print("BURN? (0-30): ")
-		fmt.Scan(&burn)
-
-		burn = int(math.Max(0, math.Min(30, float64(burn))))
-		if burn > fuel {
-			burn = fuel
-		}
-
-		newVelocity := velocity + (5 - burn)
-		fuel -= burn
-
-		if (velocity+newVelocity)/2 >= height {
-			if newVelocity > 5 {
-				fmt.Println("YOU CRASHED-ALL DEAD")
-			} else if newVelocity > 1 {
-				fmt.Println("OK-BUT SOME INJURIES")
-			} else {
-				fmt.Println("GOOD LANDING.")
-			}
-			return
-		}
-
-		height -= (velocity + newVelocity) / 2
-		velocity = newVelocity
-		time++
-	}
-
-	fmt.Println("OUT OF FUEL. CRASH!")
 }
 ```
 
