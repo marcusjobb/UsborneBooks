@@ -59,14 +59,6 @@ graph TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Battle at Traitor's Castle, sida 1 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames12.png)  
-![Battle at Traitor's Castle, sida 2 — Usborne Computer Battlegames](./img/Usborne-Computer_Battlegames13.png)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -248,60 +240,6 @@ public class TraitorsCastle {
 
         System.out.printf("YOU HIT %d OUT OF 10\n", score);
     }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-	"fmt"
-	"math/rand"
-	"time"
-)
-
-func main() {
-	fmt.Println("TRAITOR'S CASTLE")
-	rand.Seed(time.Now().UnixNano())
-	var score int
-
-	for round := 0; round < 10; round++ {
-		row := ""
-		targetPosition := rand.Intn(9) + 1
-
-		for position := 1; position <= 9; position++ {
-			if position == targetPosition {
-				row += "0"
-			} else {
-				row += "."
-			}
-		}
-
-		fmt.Println(row)
-
-		hit := false
-		for i := 0; i < 12; i++ {
-			var userGuess int
-			fmt.Scan(&userGuess)
-			if userGuess == targetPosition {
-				fmt.Println("GOOD SHOT")
-				score++
-				hit = true
-				break
-			}
-		}
-
-		if !hit {
-			fmt.Println("MISSED")
-		}
-	}
-
-	fmt.Printf("YOU HIT %d OUT OF 10\n", score)
 }
 ```
 
