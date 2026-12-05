@@ -69,14 +69,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Monster Wrestling, sida 1 — Usborne Weird Computer Games](./img/weird-computer-games_page-0007.jpg)  
-![Monster Wrestling, sida 2 — Usborne Weird Computer Games](./img/weird-computer-games_page-0008.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -355,83 +347,6 @@ public class MonsterWrestling {
 
         System.out.println("Phew! Twelve rounds later the monster slinks away.");
     }
-}
-```
-
-</details>
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "bufio"
-    "fmt"
-    "math"
-    "math/rand"
-    "os"
-    "strconv"
-    "strings"
-    "time"
-)
-
-const (
-    roundsToWin = 12
-    maxPanics   = 3
-)
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    reader := bufio.NewReader(os.Stdin)
-    panics := 0
-
-    for round := 1; round <= roundsToWin; round++ {
-        size := rand.Intn(8) + 8      // 8-15
-        distance := rand.Intn(6) + 3  // 3-8
-
-        fmt.Printf("\nRound %d\n", round)
-        fmt.Printf("Size of monster: %d\n", size)
-        fmt.Printf("Distance away: %d\n", distance)
-        fmt.Print("Muscular effort? (or P to panic): ")
-        line, _ := reader.ReadString('\n')
-        input := strings.ToUpper(strings.TrimSpace(line))
-
-        if input == "P" {
-            panics++
-            if panics > maxPanics {
-                fmt.Println("You black out! The monster crushes you.")
-                return
-            }
-
-            heartbeat := rand.Intn(31) + 10
-            oxygen := rand.Intn(8) + 5
-            fmt.Println("PANIC ON!!")
-            fmt.Printf("Heartbeat increase: %d\n", heartbeat)
-            fmt.Printf("Oxygen supply: %d\n", oxygen)
-            fmt.Print("Amount of adrenalin? ")
-
-            ansLine, _ := reader.ReadString('\n')
-            ans, err := strconv.ParseFloat(strings.TrimSpace(ansLine), 64)
-            if err != nil || math.Abs(ans-float64(heartbeat)/float64(oxygen)) > 0.01 {
-                fmt.Println("Wrong dose! The monster wins.")
-                return
-            }
-
-            round--
-            continue
-        }
-
-        effort, err := strconv.Atoi(input)
-        if err != nil || effort != size*distance {
-            fmt.Println("Wrong calculation! The monster crushes you.")
-            return
-        }
-
-        fmt.Println("You hold the monster back!")
-    }
-
-    fmt.Println("Phew! Twelve rounds later the monster lumbers away.")
 }
 ```
 
