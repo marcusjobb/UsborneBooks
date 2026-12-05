@@ -57,13 +57,6 @@ flowchart TD
 ## Code
 
 <details>
-<summary>Pages</summary>
-
-![Tower of Terror, sida 1 — Usborne Weird Computer Games](./img/weird-computer-games_page-0004.jpg)
-
-</details>
-
-<details>
 <summary>ZX-81 BASIC</summary>
 
 ```basic
@@ -307,84 +300,6 @@ public class TowerOfTerror {
 
             hour++;
         }
-    }
-}
-```
-
-</details>
-
-<details>
-<summary>Go</summary>
-
-```go
-package main
-
-import (
-    "bufio"
-    "fmt"
-    "math/rand"
-    "os"
-    "strings"
-    "time"
-)
-
-const (
-    roomsPerFloor = 5
-    maxPulse      = 150
-)
-
-func main() {
-    rand.Seed(time.Now().UnixNano())
-    reader := bufio.NewReader(os.Stdin)
-
-    room := 0
-    pulse := 50
-    hour := rand.Intn(10) + 9 // 9-18
-
-    for {
-        floor := room / roomsPerFloor
-        roomNumber := room%roomsPerFloor + 1
-
-        fmt.Printf("\nFloor %d, Room %d\n", floor, roomNumber)
-        fmt.Printf("Time: %d:00 pm\nPulse: %d\n", hour, pulse)
-        fmt.Print("(G)o or (R)est? ")
-
-        line, _ := reader.ReadString('\n')
-        choice := strings.ToUpper(strings.TrimSpace(line))
-
-        switch choice {
-        case "G":
-            room++
-            pulse += rand.Intn(5) + 1 + floor
-        case "R":
-            room--
-            if room < 0 {
-                room = 0
-            }
-            pulse -= 10
-            if pulse < 50 {
-                pulse = 50
-            }
-            fmt.Println("You steady your nerves.")
-        default:
-            fmt.Println("Choose G or R.")
-            continue
-        }
-
-        if roomNumber >= roomsPerFloor {
-            fmt.Println("You reach the treasure at the top of the tower!")
-            break
-        }
-        if hour >= 12 {
-            fmt.Println("Midnight strikes! The tower claims you.")
-            break
-        }
-        if pulse >= maxPulse {
-            fmt.Println("Your heart gives out—you leap from the tower!")
-            break
-        }
-
-        hour++
     }
 }
 ```
