@@ -69,88 +69,124 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 DIM M$(12):DIM K$(4):GOSUB 660
-20 LET S=0:LET T=0:LET G=0
-30 LET U=1
-40 LET K$(1)="A":LET K$(2)="M"
-50 LET K$(3)="Z":LET K$(4)="N"
-60 LET PX=2:LET PY=2
-70 GOSUB 600
-80 GOSUB 490:GOSUB 440
-90 LET NX=PX:LET NY=PY
-100 LET I$=INKEY$
-110 IF I$=K$(1) THEN LET NY=NY-1
-120 IF I$=K$(2) THEN LET NX=NX+1
-130 IF I$=K$(3) THEN LET NY=NY+1
-140 IF I$=K$(4) THEN LET NX=NX-1
-150 LET X=NX:LET Y=NY:GOSUB 530
-160 IF F=1 THEN GOTO 230
-170 LET X=PX:LET Y=PY:LET A$=" "
-180 GOSUB 640
-190 LET X=NX:LET Y=NY:LET A$="J"
-200 GOSUB 640
-210 LET PX=NX:LET PY=NY
-220 IF PX=TX AND PY=TY THEN GOSUB 340
-230 IF PX=GX AND PY=GY THEN GOTO 280
-240 IF RND(1)>U THEN GOSUB 370
-250 LET X=14:LET Y=12:LET A$=STR$(T)
-260 GOSUB 640
-270 LET G=G+1:GOTO90
-280 FOR P=1 TO 2000:NEXT P
-290 CLS:PRINT "YOU HAVE BEEN CAUGHT!"
-300 LET S=INT(10000*(T/G)):PRINT "YOU SCORED ";S
-310 PRINT:PRINT "ANOTHER GO? (Y/N)"
-320 INPUT A$:IF A$="Y" THEN GOTO 20
-330 STOP
-340 LET T=T+1:LET U=U-0.03
-350 GOSUB 390:GOSUB 490
-360 RETURN
-370 LET X=GX:LET Y=GY:LET A$=" "
-380 GOSUB 640:GOSUB 440:RETURN
-390 LET K1=INT(RND(1)*4)+1
-400 LET K2=INT(RND(1)*4)+1
-410 LET T$=K$(K1)
-420 LET K$(K1)=K$(K2):LET K$(K2)=T$
-430 RETURN
-440 GOSUB 550
-450 IF X=TX AND Y=TY THEN GOTO 440
-460 LET GX=X:LET GY=Y
-470 LET A$="H":GOSUB 640
-480 RETURN
-490 GOSUB 550
-500 LET TX=X:LET TY=Y
-510 LET A$="P":GOSUB 640
-520 RETURN
-530 LET F=0:IF MID$(M$(Y),X,1)<>" " THEN LET F=1
+10 RAND 0
+20 DIM M$(12,16)
+30 DIM K$(4)
+40 GOSUB 1000
+50 LET T=0
+60 LET G=0
+70 LET U=1
+80 LET K$(1)="A"
+90 LET K$(2)="M"
+100 LET K$(3)="Z"
+110 LET K$(4)="N"
+120 LET PX=2
+130 LET PY=2
+140 GOSUB 900
+150 GOSUB 600
+160 GOSUB 700
+200 LET NX=PX
+210 LET NY=PY
+220 LET I$=INKEY$
+230 IF I$=K$(1) THEN LET NY=NY-1
+240 IF I$=K$(2) THEN LET NX=NX+1
+250 IF I$=K$(3) THEN LET NY=NY+1
+260 IF I$=K$(4) THEN LET NX=NX-1
+265 IF NX=PX AND NY=PY THEN GOTO 400
+270 LET X=NX
+280 LET Y=NY
+290 GOSUB 800
+300 IF F=1 THEN GOTO 400
+310 LET X=PX
+320 LET Y=PY
+330 LET A$=" "
+340 GOSUB 950
+350 LET X=NX
+360 LET Y=NY
+370 LET A$="J"
+380 GOSUB 950
+385 LET PX=NX
+390 LET PY=NY
+392 IF PX=TX AND PY=TY THEN GOSUB 500
+400 IF PX=GX AND PY=GY THEN GOTO 1100
+410 IF RND>U THEN GOSUB 550
+420 LET X=14
+430 LET Y=12
+440 LET A$=STR$ T
+450 GOSUB 950
+460 LET G=G+1
+470 GOTO 200
+500 LET T=T+1
+510 LET U=U-0.03
+520 GOSUB 650
+530 GOSUB 600
 540 RETURN
-550 LET X=INT(RND(1)*14)+2
-560 LET Y=INT(RND(1)*9)+2
-570 GOSUB 530
-580 IF F=1 THEN GOTO 550
+550 LET X=GX
+560 LET Y=GY
+570 LET A$=" "
+580 GOSUB 950
+585 GOSUB 700
 590 RETURN
-600 CLS:LET X=1
-610 FOR Y=1 TO 12:LET A$=M$(Y)
-620 GOSUB 640:NEXT Y
-630 RETURN
-640 PRINT TAB(X,Y);A$
-650 RETURN
-660 FOR I=1 TO 12:READ M$(I):NEXT I
-670 RETURN
-680 DATA "OOOOOOOOOOOOOOOO"
-690 DATA "O              O"
-700 DATA "O O OOO OO OOO O"
-710 DATA "O O O          O"
-720 DATA "O   O OOOO O O O"
-730 DATA "OOO O O    O O O"
-740 DATA "O       OO     O"
-750 DATA "O O OO O   O O O"
-760 DATA "O O OO O OOO O O"
-770 DATA "O              O"
-780 DATA "OOOOOOOOOOOOOOOO"
-790 DATA "PEOPLE EATEN:   "
+600 GOSUB 850
+610 LET TX=X
+620 LET TY=Y
+630 LET A$="P"
+640 GOSUB 950
+645 RETURN
+650 LET K1=INT (RND*4)+1
+660 LET K2=INT (RND*4)+1
+670 LET Q$=K$(K1)
+680 LET K$(K1)=K$(K2)
+690 LET K$(K2)=Q$
+695 RETURN
+700 GOSUB 850
+710 IF X=TX AND Y=TY THEN GOTO 700
+720 LET GX=X
+730 LET GY=Y
+740 LET A$="H"
+750 GOSUB 950
+760 RETURN
+800 LET F=0
+810 IF M$(Y,X)<>" " THEN LET F=1
+820 RETURN
+850 LET X=INT (RND*14)+2
+860 LET Y=INT (RND*9)+2
+870 GOSUB 800
+880 IF F=1 THEN GOTO 850
+890 RETURN
+900 CLS
+910 FOR Y=1 TO 12
+920 PRINT AT Y-1,0;M$(Y)
+930 NEXT Y
+940 RETURN
+950 PRINT AT Y-1,X-1;A$
+960 RETURN
+1000 LET M$(1)="OOOOOOOOOOOOOOOO"
+1010 LET M$(2)="O              O"
+1020 LET M$(3)="O O OOO OO OOO O"
+1030 LET M$(4)="O O O          O"
+1040 LET M$(5)="O   O OOOO O O O"
+1050 LET M$(6)="OOO O O    O O O"
+1060 LET M$(7)="O       OO     O"
+1070 LET M$(8)="O O OO O   O O O"
+1080 LET M$(9)="O O OO O OOO O O"
+1090 LET M$(10)="O              O"
+1095 LET M$(11)="OOOOOOOOOOOOOOOO"
+1096 LET M$(12)="PEOPLE EATEN:   "
+1097 RETURN
+1100 PAUSE 100
+1110 CLS
+1120 PRINT "YOU HAVE BEEN CAUGHT."
+1130 LET S=INT (10000*(T/G))
+1140 PRINT "YOU SCORED ";S
+1150 PRINT
+1160 PRINT "ANOTHER GO? (Y/N)"
+1170 INPUT A$
+1180 IF A$="Y" THEN GOTO 50
+1190 STOP
 ```
 
 </details>
@@ -1955,6 +1991,8 @@ The grid is 16 squares wide and 12 rows high. The first 11 rows are the sea and 
 Every lap of the main loop (lines 90 to 270) does the same things in the same order. Lines 100 to 140 turn the key into a new position, line 150 checks it against the walls, and lines 170 to 210 move Jaws. Line 220 checks for lunch and line 230 for the hunter. Line 240 is the interesting one: the hunter does not chase Jaws, **he teleports**. Each lap he jumps to a random open square if `RND(1)` is bigger than `U`. `U` starts at 1, so he stays put until you have eaten your first person. Every meal takes 0.03 off `U`, which means three more percentage points of teleport chance per lap for each person you eat. That is how the game gets harder, and why the hunter lands on Jaws more often the better you are doing.
 
 `G` counts laps, not steps, because a lap is a lap even when you press nothing. The score on line 300 is `INT(10000*(T/G))`: many people in few laps gives a high score. If the hunter happens to teleport onto Jaws in the very first lap then `G` is still 0 and the BASIC listing divides by zero. The ports guard against that and give the score 0.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81, and was run on the real ZX-81 ROM in the ZEsarUX emulator. The line numbers in this text refer to the book's listing, not to the ZX-81 one. The real changes: one statement per line (no `:`); `DATA`/`READ` became twelve `LET M$(n)=...` lines into the string array `M$`, and `MID$(M$(Y),X,1)` became `M$(Y,X)`; `TAB(X,Y)` became `PRINT AT Y-1,X-1;`; `RND(1)` became `RND`; the `FOR ... NEXT` delay became `PAUSE 100`; the ZX-81 has no `!`, so "CAUGHT!" ends with a full stop; and `RAND 0` seeds the random numbers. One small addition: a lap in which no move happens skips the redraw (line 265), because on a ZX-81 the erase-and-redraw of Jaws on every lap makes him flicker visibly.
 
 Some quirks of the original are kept on purpose: a new person can appear right on top of Jaws (you eat it next lap), the hunter can land on a person and hide it, and if you walk into a wall nothing is redrawn that lap. Lines 390 to 430 pick two random keys and swap them, and sometimes it is the same key twice, so nothing changes.
 
