@@ -73,9 +73,10 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
+10 RAND 0
 20 LET P=0
 30 LET K=3
 40 CLS
@@ -83,8 +84,8 @@ flowchart TD
 60 LET Y=6
 70 LET N=-1
 75 LET N=N+1
-80 LET G=INT(RND(1)*Y+X)
-90 LET I=INT(RND(1)*K+K)
+80 LET G=INT (RND*Y+X)
+90 LET I=INT (RND*K+K)
 100 LET Y=Y+0.5
 110 LET X=X+0.5
 120 LET K=K+0.5
@@ -102,26 +103,26 @@ flowchart TD
 240 CLS
 250 PRINT "MONSTER KEPT AT BAY"
 260 IF N<11 THEN GOTO 75
-270 PRINT "PHEW!!!!-THE MONSTER"
+270 PRINT "PHEW....-THE MONSTER"
 280 PRINT "IS TIRED AND HAS GONE TO"
 290 PRINT "LOOK FOR ANOTHER VICTIM."
-300 PRINT "YOU SURVIVE TO TELL THE TALE!"
+300 PRINT "YOU SURVIVE TO TELL THE TALE."
 310 STOP
 320 CLS
 330 PRINT "YOU HAVE BEEN CRUSHED"
 340 PRINT "TO A PULP IN THE"
-350 PRINT "MONSTER'S HUGE ARMS"
+350 PRINT "MONSTERS HUGE ARMS"
 360 PRINT
 370 PRINT "YOU SURVIVED ";N;" ROUNDS"
 380 STOP
 390 CLS
-400 LET WX=INT(RND(1)*9+1)
-410 LET WY=INT(RND(1)*9+1)
+400 LET WX=INT (RND*9+1)
+410 LET WY=INT (RND*9+1)
 420 LET W=WX*WY
 430 LET P=P+1
 440 IF P=4 THEN GOTO 700
 450 IF P=3 THEN PRINT "YOU ARE SEEING STARS"
-460 PRINT "PANIC ON!!"
+460 PRINT "PANIC ON"
 470 PRINT
 480 PRINT "HEARTBEAT INCREASE: ";W
 490 PRINT "OXYGEN SUPPLY=";WX
@@ -130,20 +131,23 @@ flowchart TD
 520 LET Q=100
 530 GOSUB 580
 540 IF Z<>WY THEN GOTO 320
-550 CLS:IF N<11 THEN GOTO 75
+550 CLS
+555 IF N<11 THEN GOTO 75
 560 GOTO 270
 570 LET Q=0
 580 LET Z$=""
 590 LET A$=INKEY$
-600 IF A$=CHR$(13) THEN GOTO 680
+600 IF A$=CHR$ 118 THEN GOTO 680
 610 IF A$="P" THEN GOTO 390
-620 IF VAL(A$)=0 AND A$<>"0" THEN GOTO 650
+620 IF A$<"0" OR A$>"9" OR A$="" THEN GOTO 650
 630 PRINT A$;
 640 LET Z$=Z$+A$
+645 IF INKEY$<>"" THEN GOTO 645
 650 LET Q=Q+1
 660 IF Q=500 THEN GOTO 320
 670 GOTO 590
-680 LET Z=VAL(Z$)
+680 LET Z=0
+685 IF Z$<>"" THEN LET Z=VAL Z$
 690 RETURN
 700 CLS
 710 PRINT "YOU BLACKED OUT"
@@ -1159,10 +1163,11 @@ A few details come straight from the book and are kept on purpose:
 
 - A wrong answer, an empty answer and a late answer all end the same way: `YOU HAVE BEEN CRUSHED` and `YOU SURVIVED N ROUNDS`, where `N` is the round you failed, counted from 0.
 - After a won round the screen is cleared and `MONSTER KEPT AT BAY` stays on top. After a panic round nothing is printed.
-- The book counts loop laps, which depends on the speed of the computer. The ports use a stopwatch instead, 15 seconds for the sum and 12 seconds for the adrenalin (400 laps of 500). The answer is checked when you press Enter, so a late answer is noticed then and not while you type.
+- The book counts loop laps, which depends on the speed of the computer. The ZX-81 listing does the same as the book (`Q=Q+1`, limit 500 laps). The modern ports use a stopwatch instead, 15 seconds for the sum and 12 seconds for the adrenalin (400 laps of 500). In the ports the answer is checked when you press Enter, so a late answer is noticed then and not while you type; in the ZX-81 listing the time runs out while you type.
 - `INKEY$` reads one key without Enter. The ports ask for a line, where non-digits are ignored and `P` (or `p`) means panic.
-- The printed listing has two small mistakes. The text beside line 660 talks about `Q=1000`, but the listing says `Q=500`, and the conversion lines give other limits (250 and 1000) for other computers. Line 10 is missing, the listing starts at line 20. Neither changes the game.
-- There is no ZX-81 conversion in the book. The listing is standard BASIC (`RND(1)`, `INKEY$`), so it needs changes to run on a real ZX-81.
+- The printed listing has two small mistakes. The text beside line 660 talks about `Q=1000`, but the listing says `Q=500`, and the conversion lines give other limits (250 and 1000) for other computers. Line 10 is missing, the listing starts at line 20 (the ZX-81 listing uses line 10 for `RAND 0`). The ZX-81 listing uses the limit in the listing, `Q=500`. Neither changes the game.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81, and it was run on the real ZX-81 ROM in the ZEsarUX emulator. The changes: `RND(1)` became `RND` (no argument); `RAND 0` seeds the random numbers; `CLS:IF` was split into two lines (one statement per line); Enter is `CHR$ 118` on the ZX-81, not `CHR$(13)`; the digit test compares characters (`A$<"0" OR A$>"9"`) because `VAL` of an empty or non-numeric string is an error on the ZX-81, and an empty answer is `0` so it counts as wrong, as in the book; after each accepted digit the program waits for the key to be released (line 645), because one lap takes about 8 frames and one key press would otherwise give several digits; `!` and `'` do not exist, so `PHEW!!!!` is `PHEW....`, `PANIC ON!!` is `PANIC ON`, the last line ends with a full stop and `MONSTER'S` is `MONSTERS`. The lap counter works as in the book: on a ZX-81 in SLOW mode 500 laps took about 83 seconds when measured in the emulator (4155 frames at 50 Hz, with no key pressed), and a panic, which starts at `Q=100`, leaves 400 laps, about 68 seconds. The time spent waiting for a key to be released is not counted. A real play was tried on the ROM: a won round, a wrong answer, a late answer, the panic button (also at the adrenalin question, with the warning on the third press and `YOU BLACKED OUT` on the fourth), a wrong and a late adrenalin answer, and all twelve rounds up to `YOU SURVIVE TO TELL THE TALE.`
 
 The OOP versions split the same rules into `Monster` (size and distance for a round), `PanicAttack` (the smaller sum), `MonsterGame` (the twelve rounds and the panic counter) and `ConsoleInput` (the stopwatch and the keyboard). Pass a seed to replay the same monsters.
 
