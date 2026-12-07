@@ -73,86 +73,152 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 GOSUB 700:GOSUB 620
-20 LET NW=4:LET M=0:LET FM=50
-30 GOSUB 530:LET H=NH
-40 GOSUB 550
-50 LET EF=0:LET FF=0:LET HH=H
-60 FOR I=1 TO 4:LET G(I)=0:NEXT I
-70 FOR I=1 TO 4:LET A$=P$(I)+":":LET X=1
-80 LET Y=1+I:GOSUB 610:NEXT I
-90 GOSUB 490:GOSUB 430
-100 IF M=FM THEN GOTO 250
-110 IF EF=1 THEN GOTO 230
-120 IF INKEY$(0)="" THEN GOTO 90
-130 LET HH=H-1:GOSUB 510
-140 GOSUB 490:GOSUB 430
-150 LET H=HH
-160 IF H>0 THEN GOTO 130
-170 IF P=17 THEN GOSUB 320
-180 IF FF=1 THEN GOTO 240
-190 GOSUB 530
-200 LET HH=H+1:GOSUB 510:GOSUB 490
-210 LET H=HH:IF H=NH THEN GOTO 90
-220 GOSUB 430:GOTO 200
-230 LET A$="WELL DONE! SUPERWITCH IS PLEASED WITH YOU"
-240 LET A$="OUT OF BROOMSTICKS!":GOTO 260
-250 LET A$="TOO LATE!"
-260 LET X=1:LET Y=15:GOSUB 610
-270 STOP
-280 LET A$="W":LET X=P:GOSUB 610
-290 FOR T=1 TO 1000:NEXT T
-300 LET NW=NW-1:IF NW=0 THEN LET FF=1
-310 RETURN
-320 IF W=1 THEN GOSUB 280:RETURN
-330 LET G(R)=G(R)+1
-340 LET A$=STR$(G(R)):LET X=17
-350 LET Y=1+R:GOSUB 610
-360 LET P=19:GOSUB 430
-370 LET F=0
-380 FOR I=1 TO 4
-390 IF G(I)>=N(I) THEN LET F=F+1
-400 NEXT I
-410 IF F=4 THEN LET EF=1
-420 RETURN
-430 LET GD=GD+1:IF GD=6 THEN LET GD=1
-440 LET A$=G$(GD):LET X=1:LET Y=15:GOSUB 610
-450 LET A$=" ":LET X=P:LET Y=14:GOSUB 610
-460 LET P=P+1:IF P=20 THEN GOSUB 550
-470 LET X=P:LET A$=C$:GOSUB 610
-480 RETURN
-490 LET A$="-Y-=":LET X=16:LET Y=14-HH
-500 GOSUB 610:RETURN
-510 LET A$="    ":LET X=16:LET Y=14-H
-520 GOSUB 610:RETURN
-530 LET NH=INT(RND(1)*5+3)
-540 RETURN
-550 LET R=INT(RND(1)*4)+1
-560 LET W=0:IF RND(1)>0.8 THEN LET W=1
-570 LET C$=LEFT$(P$(R),1):LET P=1
-580 LET M=M+1
-590 IF M=FM THEN LET C$="CAULDRON"
-600 RETURN
-610 PRINT TAB(X,Y);A$:RETURN
-620 CLS:PRINT:PRINT
-630 PRINT "THE POTION MUST HAVE":PRINT
-640 FOR I=1 TO 4
-650 LET N=INT(RND(1)*3)+2:LET N(I)=N
-660 PRINT:PRINT;N;" ";P$(I)
-670 NEXT I:PRINT:PRINT
-680 PRINT "PRESS RETURN TO PLAY"
-690 INPUT X$:CLS:RETURN
-700 DIM P$(4):DIM N(4):DIM G(4)
-710 DIM G$(5)
-720 FOR I=1 TO 4:READ P$(I):NEXT I
-730 DATA "TOES OF NEWTS","EYES OF LIZARDS","ROOTS OF IVY","BRAINS OF BATS"
-740 LET H$=">====>====>====>====>===="
-750 FOR I=1 TO 5:LET G$(6-I)=MID$(H$,I,I+20)
-760 NEXT I:LET GD=1
-770 RETURN
+10 RAND 0
+20 GOSUB 1700
+30 GOSUB 1600
+40 LET NW=4
+50 LET M=0
+60 LET FM=50
+70 GOSUB 1500
+80 LET H=NH
+90 GOSUB 1550
+100 LET EF=0
+110 LET FF=0
+120 LET HH=H
+130 FOR I=1 TO 4
+140 LET G(I)=0
+150 NEXT I
+160 FOR I=1 TO 4
+170 LET A$=P$(I)+":"
+180 LET X=1
+190 LET Y=1+I
+200 GOSUB 1450
+210 NEXT I
+220 GOSUB 1300
+230 GOSUB 1200
+240 IF M=FM THEN GOTO 900
+250 IF EF=1 THEN GOTO 800
+260 IF INKEY$="" THEN GOTO 220
+270 LET HH=H-1
+280 GOSUB 1400
+290 GOSUB 1300
+300 GOSUB 1200
+310 LET H=HH
+320 IF H>0 THEN GOTO 270
+330 IF P=17 THEN GOSUB 1050
+340 IF FF=1 THEN GOTO 850
+350 GOSUB 1500
+360 LET HH=H+1
+370 GOSUB 1400
+380 GOSUB 1300
+390 LET H=HH
+400 IF H=NH THEN GOTO 220
+410 GOSUB 1200
+420 GOTO 360
+800 LET A$="WELL DONE. SUPERWITCH IS PLEASED WITH YOU"
+810 GOTO 950
+850 LET A$="OUT OF BROOMSTICKS."
+860 GOTO 950
+900 LET A$="TOO LATE."
+950 LET X=1
+960 LET Y=15
+970 GOSUB 1450
+980 STOP
+1000 LET A$="W"
+1010 LET X=P
+1020 GOSUB 1450
+1030 FOR T=1 TO 200
+1035 NEXT T
+1040 LET NW=NW-1
+1045 IF NW=0 THEN LET FF=1
+1047 RETURN
+1050 IF W=1 THEN GOSUB 1000
+1055 IF W=1 THEN RETURN
+1060 LET G(R)=G(R)+1
+1070 LET A$=STR$ (G(R))
+1080 LET X=17
+1090 LET Y=1+R
+1100 GOSUB 1450
+1110 LET P=19
+1120 GOSUB 1200
+1130 LET F=0
+1140 FOR I=1 TO 4
+1150 IF G(I)>=N(I) THEN LET F=F+1
+1160 NEXT I
+1170 IF F=4 THEN LET EF=1
+1180 RETURN
+1200 LET GD=GD+1
+1205 IF GD=6 THEN LET GD=1
+1210 LET A$=G$(GD)
+1215 LET X=1
+1220 LET Y=15
+1225 GOSUB 1450
+1230 LET A$=" "
+1235 LET X=P
+1240 LET Y=14
+1245 GOSUB 1450
+1250 LET P=P+1
+1255 IF P=20 THEN GOSUB 1550
+1260 LET X=P
+1265 LET A$=C$
+1270 GOSUB 1450
+1275 RETURN
+1300 LET A$="-Y-="
+1310 LET X=16
+1320 LET Y=14-HH
+1330 GOSUB 1450
+1340 RETURN
+1400 LET A$="    "
+1410 LET X=16
+1420 LET Y=14-H
+1430 GOSUB 1450
+1440 RETURN
+1450 PRINT AT Y,X;A$
+1460 RETURN
+1500 LET NH=INT (RND*5)+3
+1510 RETURN
+1550 LET R=INT (RND*4)+1
+1555 LET W=0
+1560 IF RND>0.8 THEN LET W=1
+1565 LET C$=P$(R,1)
+1570 LET P=1
+1575 LET M=M+1
+1580 IF M=FM THEN LET C$="CAULDRON"
+1585 RETURN
+1600 CLS
+1605 PRINT
+1610 PRINT
+1615 PRINT "THE POTION MUST HAVE"
+1620 PRINT
+1625 FOR I=1 TO 4
+1630 LET N=INT (RND*3)+2
+1635 LET N(I)=N
+1640 PRINT
+1645 PRINT N;" ";P$(I)
+1650 NEXT I
+1655 PRINT
+1660 PRINT
+1665 PRINT "PRESS RETURN TO PLAY"
+1670 INPUT X$
+1675 CLS
+1680 RETURN
+1700 DIM P$(4,15)
+1705 DIM N(4)
+1710 DIM G(4)
+1715 DIM G$(5,21)
+1720 LET P$(1)="TOES OF NEWTS"
+1725 LET P$(2)="EYES OF LIZARDS"
+1730 LET P$(3)="ROOTS OF IVY"
+1735 LET P$(4)="BRAINS OF BATS"
+1740 LET H$=">====>====>====>====>===="
+1745 FOR I=1 TO 5
+1750 LET G$(6-I)=H$(I TO I+20)
+1755 NEXT I
+1760 LET GD=1
+1765 RETURN
 ```
 
 </details>
@@ -2073,13 +2139,15 @@ Waiting for a key is the loop on lines 90 to 120: draw, scroll, check, look at t
 
 `M` counts the objects made. When it reaches `FM` (50) the object is the word `CAULDRON`, and line 100 ends the game with "TOO LATE!" the moment it appears at the left edge.
 
-The listing has a small bug. Line 230 is missing its `:GOTO 260`, so the winning message is replaced by "OUT OF BROOMSTICKS!" on line 240 before it is printed. The listing above is exactly as printed, so add `:GOTO 260` to line 230 if you type it in. The modern ports already show the right message.
+The book's listing has a small bug. Its line 230 is missing a `:GOTO 260`, so the winning message is replaced by "OUT OF BROOMSTICKS!" on line 240 before it is printed. The ZX-81 listing fixes this, and the modern ports already show the right message. The line numbers in this explanation are those of the book's listing; the ZX-81 listing is numbered differently.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81, and it was run on the real ZX-81 ROM in the ZEsarUX emulator. The changes: one statement per line (no `:`); `TAB(X,Y)` became `PRINT AT Y,X;`; `RND(1)` became `RND` with `INT (RND*N)+1`; `INKEY$(0)` became `INKEY$`; there is no `DATA`/`READ`, so the four ingredient names are `LET` lines into the string array `P$(4,15)`, and the five ground strings are cut with `H$(I TO I+20)` instead of `MID$`; the subroutines moved to line 1000 and up; the `!` in the messages became a full stop, since the ZX-81 has no `!`; the "WELL DONE" ending is no longer overwritten; `RAND 0` seeds the random numbers; and the pause when a Snatcher hits you is shorter, since the ZX-81 is slow.
 
 ## Challenges
 
-1. **Easier or harder**: Make the game easier by increasing `FM` in line 20. That puts more objects between the start and the cauldron.
+1. **Easier or harder**: Make the game easier by increasing `FM` in line 20 (line 60 in the ZX-81 listing). That puts more objects between the start and the cauldron.
 2. **Graphics instead of letters**: Try changing the letters into graphics symbols.
-3. **New ingredients**: Change the `DATA` on line 730. Remember that the first letter is what you see, so no two ingredients may start with the same one.
+3. **New ingredients**: Change the `DATA` on line 730 (the `LET P$` lines 1720 to 1735 in the ZX-81 listing). Remember that the first letter is what you see, so no two ingredients may start with the same one.
 4. **Superwitch's revenge**: What will Superwitch do to you if you fail? Try adding comments and penalties to the game.
 
 ## Copyright
