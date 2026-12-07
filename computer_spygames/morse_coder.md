@@ -53,54 +53,61 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 GOSUB 370
-20 CLS
+10 LET M$=".-  -...-.-.-.. .   ..-.--. ......  .----.- .-..--  -.  --- .--.--.-.-. ... -   ..- ...-.-- -..--.----.."
+20 LET L$="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 30 LET S=30
-40 PRINT:PRINT "MORSE TESTER"
-50 PRINT:PRINT"WHAT LEVEL ?"
-60 PRINT:PRINT "(1=FAST)"
-70 PRINT "(5=SLOW)"
-80 INPUT P:LET P=P*S
-90 CLS
-100 PRINT:PRINT "GET READY"
-110 FOR T=1 TO 20*S:NEXT T
-120 GOSUB 310
-130 LET F$=M$(ASC(Q$)-64)
-140 GOSUB 220
-150 CLS:PRINT
-160 PRINT "TYPE IN YOUR ANSWER"
-170 INPUT X$
-180 IF X$=Q$ THEN PRINT "CORRECT"
-190 IF X$<>Q$ THEN PRINT "NO. THE ANSWER IS :";Q$
-200 FOR T=1 TO 30*S:NEXT T
-210 GOTO 90
-220 FOR J=1 TO LEN(F$)
-230 LET W$=MID$(F$,J,1)
-240 IF W$="." THEN LET K=1
-250 IF W$="-" THEN LET K=3
-260 GOSUB 330:LET K=1
-270 GOSUB 340
-280 NEXT J
-290 RETURN
-300 PRINT
-310 LET Q$=CHR$(INT(RND(1)*26+65))
-320 RETURN
-330 PRINT TAB(10,10);"*"
-340 FOR T=1 TO P*K:NEXT T
-350 PRINT TAB(10,10);" "
-360 RETURN
-370 DIM M$(26)
-380 FOR I=1 TO 26:READ M$(I):NEXT I
-390 RETURN
-400 DATA ".-","-...","-.-.","-..","."
-410 DATA "..-.","--.","....","..",".---"
-420 DATA "-.-",".-..","--","-.","---"
-430 DATA ".--.","--.-",".-.","...","-"
-440 DATA "..-","...-",".--","-..-"
-450 DATA "-.--","--.."
+40 RAND 0
+50 CLS
+60 PRINT
+70 PRINT "MORSE TESTER"
+80 PRINT
+90 PRINT "WHAT LEVEL ?"
+100 PRINT
+110 PRINT "(1=FAST)"
+120 PRINT "(5=SLOW)"
+130 INPUT A$
+140 IF LEN A$<1 THEN GOTO 130
+150 IF LEN A$>2 THEN GOTO 130
+160 LET P=0
+170 FOR I=1 TO LEN A$
+180 IF A$(I)<"0" OR A$(I)>"9" THEN GOTO 130
+190 LET P=P*10+CODE A$(I)-28
+200 NEXT I
+210 IF P<1 THEN GOTO 130
+220 LET P=P*S
+230 CLS
+240 PRINT
+250 PRINT "GET READY"
+260 FOR T=1 TO 20*S
+270 NEXT T
+280 LET Q=INT (RND*26)+1
+290 LET Q$=L$(Q)
+300 LET F$=M$(Q*4-3 TO Q*4)
+310 FOR J=1 TO 4
+320 IF F$(J)=" " THEN GOTO 380
+330 LET K=1
+340 IF F$(J)="-" THEN LET K=3
+350 GOSUB 500
+360 LET K=1
+370 GOSUB 510
+380 NEXT J
+390 CLS
+400 PRINT
+410 PRINT "TYPE IN YOUR ANSWER"
+420 INPUT X$
+430 IF X$=Q$ THEN PRINT "CORRECT"
+440 IF X$<>Q$ THEN PRINT "NO. THE ANSWER IS :";Q$
+450 FOR T=1 TO 30*S
+460 NEXT T
+470 GOTO 230
+500 PRINT AT 10,10;"*"
+510 FOR T=1 TO P*K
+515 NEXT T
+520 PRINT AT 10,10;" "
+530 RETURN
 ```
 
 </details>
@@ -798,6 +805,8 @@ int main() {
 ## Explanation
 
 A random letter's Morse code flashes on screen, timed to the speed level you chose, and you have to type which letter it was. Watch the pattern of short and long flashes carefully — a dash lasts three times as long as a dot, and a pause of one dot separates the flashes. The level is a multiplier: level 1 is fast, level 5 is five times slower. The program asks again if you type something that is not a number, and it stops quietly if the input ends.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81, and was run on the real ZX-81 ROM in the ZEsarUX emulator. The real changes: one statement per line (no `:`), `DATA`/`READ` replaced by one string `M$` that holds the 26 codes padded to four characters each (cut out with `M$(Q*4-3 TO Q*4)`), `RND(1)` and `CHR$` replaced by `INT (RND*26)+1` and a letter lookup in `L$`, `MID$` replaced by `F$(J)`, `TAB(10,10)` replaced by `PRINT AT 10,10;`, and `RAND 0` added so the letters differ on every start. The level is read as text and checked, so it asks again for anything that is not a number from 1 to 99, as the other versions do.
 
 ## Challenges
 
