@@ -74,66 +74,91 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 LET TS=0:LET I$="0":LET SP=3
-20 LET N=INT(RND(1)*30)+10
-30 CLS:PRINT
-40 PRINT "SKULLS OF THE PYRAMIDS"
-50 PRINT
-60 PRINT "YOU ARE REQUIRED"
-70 PRINT "TO GET ";N:PRINT
-80 LET K=3000:GOSUB 540
-90 CLS:LET Y=2
-100 FOR I=1 TO 4
-110 LET A$=STR$(I):LET X=6+2*I
-120 GOSUB 560
-130 NEXT I
-140 LET A$="^":FOR I=1 TO 5
-150 LET Y=2+2*I
-160 FOR J=1 TO I+3
-170 LET X=7-I+2*J
-180 GOSUB 560
-190 NEXT J
+10 RAND 0
+20 LET T=0
+30 LET P=3
+40 LET N=INT (RND*30)+10
+50 CLS
+60 PRINT
+70 PRINT "SKULLS OF THE PYRAMIDS"
+80 PRINT
+90 PRINT "YOU ARE REQUIRED"
+100 PRINT "TO GET ";N
+110 PRINT
+120 LET K=3000
+130 GOSUB 540
+140 CLS
+150 LET Y=2
+160 FOR I=1 TO 4
+170 LET A$=STR$ (I)
+180 LET X=6+2*I
+190 GOSUB 560
 200 NEXT I
-210 LET Y=14
-220 FOR I=1 TO 9:LET A$=STR$(I)
-230 LET X=1+2*I:GOSUB 560
-240 NEXT I
-250 LET S=0
-260 FOR I=1 TO 5
-270 LET A$="CHOOSE ROW"
-280 LET X=0:LET Y=0:GOSUB 560
-290 LET I$=INKEY$
-300 IF I$="" THEN GOTO 290
-310 LET R=VAL(I$)
-320 IF R<1 OR R>4 THEN GOTO 290
-330 LET Y=3:LET K=400:LET X=6+2*R
-340 LET F=0
-350 LET A$="O"
-360 GOSUB 560
-370 GOSUB 540
-380 LET A$=" ":GOSUB 560
-390 IF F=0 AND Y<13 THEN LET X=X+SGN(RND(1)-.5)
-400 LET Y=Y+1:LET F=1-F
-410 IF Y<14 THEN GOTO 350
-420 LET S=S+(X-1)/2
-430 LET X=15:LET Y=0
-440 LET A$=STR$(I)+":"+STR$(S)
-450 GOSUB 560
-460 NEXT I
-470 LET K=1000:GOSUB 540
-480 LET D=ABS(S-N):LET TS=TS+D
-490 CLS:PRINT:PRINT
-500 PRINT "YOUR RATING IS NOW ";TS
-510 IF D>1 THEN LET K=3000:GOSUB 540:GOTO 20
-520 PRINT "AND YOU CAN GO FREE!"
-530 STOP
-540 FOR T=1 TO K STEP SP:NEXT T
-550 RETURN
-560 PRINT TAB(X,Y);A$
+210 LET A$="*"
+220 FOR I=1 TO 5
+230 LET Y=2+2*I
+240 FOR J=1 TO I+3
+250 LET X=7-I+2*J
+260 GOSUB 560
+270 NEXT J
+280 NEXT I
+290 LET Y=14
+300 FOR I=1 TO 9
+310 LET A$=STR$ (I)
+320 LET X=1+2*I
+330 GOSUB 560
+340 NEXT I
+350 LET S=0
+360 FOR I=1 TO 5
+370 LET A$="CHOOSE ROW"
+380 LET X=0
+390 LET Y=0
+400 GOSUB 560
+410 LET I$=INKEY$
+420 IF I$<"1" OR I$>"4" THEN GOTO 410
+430 LET R=VAL I$
+440 LET Y=3
+450 LET K=400
+460 LET X=6+2*R
+470 LET F=0
+480 LET A$="O"
+490 GOSUB 560
+500 GOSUB 540
+510 LET A$=" "
+520 GOSUB 560
+530 GOTO 600
+540 FOR Q=1 TO K STEP P
+550 NEXT Q
+555 RETURN
+560 PRINT AT Y,X;A$
 570 RETURN
+600 IF F=0 AND Y<13 THEN LET X=X+SGN (RND-.5)
+610 LET Y=Y+1
+620 LET F=1-F
+630 IF Y<14 THEN GOTO 480
+640 LET S=S+(X-1)/2
+650 LET X=15
+660 LET Y=0
+670 LET A$=STR$ (I)+":"+STR$ (S)
+680 GOSUB 560
+690 NEXT I
+700 LET K=1000
+710 GOSUB 540
+720 LET D=ABS (S-N)
+730 LET T=T+D
+740 CLS
+750 PRINT
+760 PRINT
+770 PRINT "YOUR RATING IS NOW ";T
+780 IF D<=1 THEN GOTO 830
+790 LET K=3000
+800 GOSUB 540
+810 GOTO 40
+830 PRINT "AND YOU CAN GO FREE."
+840 STOP
 ```
 
 </details>
@@ -1007,7 +1032,7 @@ int main() {
 </details>
 ## Explanation
 
-The book draws everything with `PRINT TAB(X,Y);A$` in the subroutine on line 560, so the whole game is a question of picking the right `X` and `Y`. The pyramid is five rows of `^` (lines 140-200), with the numbers 1 to 4 above it and 1 to 9 below it. A skull starts at `X=6+2*R` on row 3, so your choice of row decides where it starts.
+The book draws everything with `PRINT TAB(X,Y);A$` in one small subroutine (its last one, line 560 in the book's numbering, `GOSUB 560`), so the whole game is a question of picking the right `X` and `Y`. The pyramid is five rows of `^` (lines 140-200 in the book's numbering), with the numbers 1 to 4 above it and 1 to 9 below it. A skull starts at `X=6+2*R` on row 3, so your choice of row decides where it starts.
 
 Every skull falls one row at a time. `F` is a flag that flips between 0 and 1, so the skull bounces sideways on every other row (`SGN(RND(1)-.5)` is -1 or +1) and just rolls down in between. It bounces five times (rows 3, 5, 7, 9 and 11), which is why it always ends on an odd `X`, directly above one of the bottom numbers. `(X-1)/2` turns that position into the number it scored. That means one skull scores between 1 and 9, and you steer by starting a little to the left or right of where you want to end up.
 
@@ -1015,12 +1040,13 @@ After five skulls, `D=ABS(S-N)` is how far you missed. Your rating `TS` adds up 
 
 A few details come straight from the book and are kept on purpose:
 
-- The timer on line 540 is an empty `FOR` loop. The ports sleep for the same proportion instead, `K / SP` milliseconds.
+- The timer subroutine (book line 540) is an empty `FOR` loop. The ports sleep for the same proportion instead, `K / SP` milliseconds.
 - `TAB(X,Y)` counts from 0, so the ports move the cursor to column `X+1` and row `Y+1` with an ANSI escape code, and `CLS` becomes another one.
 - `INKEY$` reads one key without Enter. The ports ask for a line and look at its first character, which must be 1 to 4. Anything else asks again.
 - The book's `STR$(I)` would print a leading space on some computers. The ports print `1:12` without one.
 - The `^` stones and the `O` skull can be replaced with graphics characters, the book suggests it.
-- There is no ZX-81 conversion in the book. The listing is standard BASIC with `TAB(X,Y)`, so a real ZX-81 needs line 560 changed to `PRINT AT Y,X;A$`.
+
+The ZX-81 BASIC listing above was converted by hand from the book's standard BASIC so that it runs on a real ZX-81, and it was run on the real ZX-81 ROM in the ZEsarUX emulator. The changes: one statement per line instead of `:`, `PRINT AT Y,X;A$` instead of `PRINT TAB(X,Y);A$`, `RND` instead of `RND(1)`, `INT (` and `SGN (` with a space, `RAND 0` to seed the random numbers, the `^` stones drawn as `*` (the ZX-81 has no `^`), no `!` in the last message (`AND YOU CAN GO FREE.`), and a key check with `I$<"1" OR I$>"4"` before `VAL`, because `VAL` of a letter is an error on the ZX-81. The variables were renamed to fit (`TS` became `T` for the rating, `SP` became `P`, and the delay loop uses `Q`), and the skull's fall is a plain `GOTO` loop (lines 480-630). The game itself, its texts and its rules are unchanged.
 
 The OOP versions split the same rules into `Skull` (the fall and the bounces), `SkullsGame` (the rating and the five drops) and `Screen` (everything on the terminal). Pass seed `5` to get a game that can be won on the first go.
 
