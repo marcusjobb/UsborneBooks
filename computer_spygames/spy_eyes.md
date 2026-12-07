@@ -66,49 +66,56 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 DIM X(9):DIM Y(9)
-20 LET P=0
-30 FOR I=1 TO 9
-40 GOSUB 340:LET X(I)=N+3
-50 GOSUB 340:LET Y(I)=N+3
-60 NEXT I
-70 GOSUB 360
-80 GOSUB 310
-90 GOSUB 340
-100 LET M=N:GOSUB 340
-110 LET X(M)=X(M)+SGN(N-5.1)
-120 GOSUB 360
-130 GOSUB 310
-140 CLS:PRINT
-150 PRINT "WHICH NUMBER MOVED"
-160 INPUT A
-170 IF A<>M THEN GOTO 250
-180 CLS:PRINT
-190 PRINT "WELL SPIED!"
-200 LET P=P+1
-210 PRINT "YOU NOW HAVE ";P;" POINTS"
-220 PRINT:PRINT "PRESS A KEY"
-230 GOSUB 310
-240 GOTO 30
-250 CLS:PRINT:PRINT "WRONG - END OF GO"
-260 PRINT "CORRECT ANSWER WAS ";M
-270 PRINT "YOU SCORED ";P;" POINTS"
-280 PRINT "ANOTHER GO? (Y/N)"
-290 INPUT A$:IF A$="Y" THEN RUN
-300 STOP
-310 LET I$=INKEY$
-320 IF I$="" THEN GOTO 310
-330 RETURN
-340 LET N=INT(RND(1)*9)+1
-350 RETURN
-360 CLS
-370 FOR I=1 TO 9
-380 PRINT TAB(X(I),Y(I));STR$(I)
-390 NEXT I
-400 RETURN
+10 DIM X(9)
+20 DIM Y(9)
+30 LET P=0
+40 FOR I=1 TO 9
+50 GOSUB 500
+60 LET X(I)=N+3
+70 GOSUB 500
+80 LET Y(I)=N+3
+90 NEXT I
+100 GOSUB 600
+110 GOSUB 400
+120 GOSUB 500
+130 LET M=N
+140 GOSUB 500
+150 LET X(M)=X(M)+SGN (N-5.1)
+160 GOSUB 600
+170 GOSUB 400
+180 CLS
+190 PRINT "WHICH NUMBER MOVED"
+200 INPUT A
+210 IF A<>M THEN GOTO 300
+220 CLS
+230 PRINT "WELL SPIED"
+240 LET P=P+1
+250 PRINT "YOU NOW HAVE ";P;" POINTS"
+260 PRINT
+270 PRINT "PRESS A KEY"
+280 GOSUB 400
+290 GOTO 40
+300 CLS
+310 PRINT "WRONG - END OF GO"
+320 PRINT "CORRECT ANSWER WAS ";M
+330 PRINT "YOU SCORED ";P;" POINTS"
+340 PRINT "ANOTHER GO? (Y/N)"
+350 INPUT A$
+360 IF A$="Y" THEN RUN
+370 STOP
+400 LET I$=INKEY$
+410 IF I$="" THEN GOTO 400
+420 RETURN
+500 LET N=INT (RND*9)+1
+510 RETURN
+600 CLS
+610 FOR I=1 TO 9
+620 PRINT AT Y(I),X(I);I
+630 NEXT I
+640 RETURN
 ```
 
 </details>
@@ -975,6 +982,8 @@ int main() {
 Nine numbers are scattered across the screen. After you look them over and press a key, one number silently shifts one step to the left or right. Press a key again, then guess which number moved. Guess right and your score climbs; guess wrong and the round ends with your final score.
 
 The book picks the direction with `SGN(N-5.1)`, where N is a second number from 1 to 9, so a number moves left five times out of nine. Numbers can land on top of each other, just as in the book, so now and then the one that moved was hiding under another. The book waits for any key with `INKEY$`; the modern versions wait for Enter instead.
+
+The ZX-81 listing is converted by hand from the book's standard BASIC so that it runs on a real ZX-81: one statement per line (the ZX-81 has no `:`), `RND` instead of `RND(1)`, `PRINT AT row,column` instead of `TAB(x,y)`, and no `!`, which the ZX-81 character set lacks. It was run on the real ZX-81 ROM in the ZEsarUX emulator.
 
 ## Challenges
 
