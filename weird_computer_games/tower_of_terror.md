@@ -83,61 +83,84 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 GOSUB 470
+10 RAND 0
 20 LET R$="GOOD LUCK"
 30 LET RM=0
-40 LET H=9:LET M=INT(RND(1)*10)+10
-50 LET P=50
-60 CLS:PRINT:PRINT
-70 PRINT "TOWER OF TERROR"
-80 PRINT "==============="
-90 PRINT:PRINT R$
-100 LET R$="":LET FL=INT(RM/5)
-110 LET R=RM-FL*5+1
-120 PRINT:PRINT "YOU ARE ON"
-130 IF FL=0 THEN PRINT "THE GROUND FLOOR"
-140 IF FL=6 THEN PRINT "THE TOP FLOOR"
-150 IF FL>0 AND FL<6 THEN PRINT "FLOOR ";FL
-160 PRINT "IN ROOM ";R
-170 PRINT:PRINT "THE TIME IS ";H;".";M;" PM"
-180 PRINT:PRINT "YOUR PULSE RATE IS ";P
-190 LET GF=0
-200 IF RM=30 THEN GOTO 350
-210 LET TR=INT(RND(1)*9+1)
-220 IF RND(1)>.6 THEN GOSUB 420
-230 PRINT:PRINT "RETREAT OR GO ON (R/G)"
-240 LET I$=INKEY$
-250 IF I$<>"G" AND I$<>"R" THEN GOTO 240
-260 IF I$="G" THEN GOSUB 400
-270 IF I$="R" THEN LET RM=RM-1:LET P=P-5
-280 IF RM=-1 THEN LET RM=0
-290 LET M=M+INT(RND(1)*3+1):IF M>59 THEN LET M=M-60:LET H=H+1
-300 IF H=12 THEN GOTO 360
-310 IF P>150 THEN GOTO 380
-320 IF P<40 THEN LET P=40
-330 IF FL=TR AND RND(1)>0.5 THEN GOSUB 520
-340 GOTO 60
-350 PRINT "WELL DONE ":STOP
-360 PRINT:PRINT "IT'S MIDNIGHT!"
-370 PRINT:PRINT "TOO LATE!":STOP
-380 PRINT "YOU HAVE GONE MAD AND"
-390 PRINT "LEAPT FROM A WINDOW!":STOP
-400 IF GF=1 THEN LET P=P+S*2:LET R$="AAAHHHH!"
-410 LET P=P-1:LET RM=RM+1:RETURN
-420 LET TY=INT(RND(1)*3+1)
-430 LET W$=G$(TY)
-440 LET S=INT(RND(1)*5)+FL+TY*2
-450 PRINT:PRINT "AHEAD YOU SEE A ";W$
-460 LET GF=1:RETURN
-470 DIM G$(3)
-480 LET G$(1)="SKELETON"
-490 LET G$(2)="GHOST"
-500 LET G$(3)="HEADLESS AXEMAN"
-510 RETURN
-520 LET R$="YOU FELL THROUGH A TRAP DOOR!":LET RM=RM-5:LET P=P+10:RETURN
+40 LET H=9
+50 LET M=INT (RND*10)+10
+60 LET P=50
+70 CLS
+80 PRINT
+90 PRINT
+100 PRINT "TOWER OF TERROR"
+110 PRINT "==============="
+120 PRINT
+130 PRINT R$
+140 LET R$=""
+150 LET FL=INT (RM/5)
+160 LET R=RM-FL*5+1
+170 PRINT
+180 PRINT "YOU ARE ON"
+190 IF FL=0 THEN PRINT "THE GROUND FLOOR"
+200 IF FL=6 THEN PRINT "THE TOP FLOOR"
+210 IF FL<>0 AND FL<>6 THEN PRINT "FLOOR ";FL
+220 PRINT "IN ROOM ";R
+230 PRINT
+240 PRINT "THE TIME IS ";H;".";M;" PM"
+250 PRINT
+260 PRINT "YOUR PULSE RATE IS ";P
+270 LET GF=0
+280 IF RM=30 THEN GOTO 520
+290 LET TR=INT (RND*9)+1
+300 IF RND>.6 THEN GOSUB 700
+310 PRINT
+320 PRINT "RETREAT OR GO ON (R/G)"
+330 LET I$=INKEY$
+340 IF I$<>"G" AND I$<>"R" THEN GOTO 330
+350 IF I$="G" THEN GOSUB 650
+360 IF I$="R" THEN LET RM=RM-1
+370 IF I$="R" THEN LET P=P-5
+380 IF RM=-1 THEN LET RM=0
+390 LET M=M+INT (RND*3)+1
+400 IF M>59 THEN LET H=H+1
+410 IF M>59 THEN LET M=M-60
+420 IF H=12 THEN GOTO 540
+430 IF P>150 THEN GOTO 600
+440 IF P<40 THEN LET P=40
+450 IF FL=TR AND RND>.5 THEN GOSUB 800
+460 GOTO 70
+520 PRINT "WELL DONE"
+530 STOP
+540 CLS
+550 PRINT "ITS MIDNIGHT."
+560 PRINT
+570 PRINT "TOO LATE."
+580 STOP
+600 CLS
+610 PRINT "YOU HAVE GONE MAD AND"
+620 PRINT "LEAPT FROM A WINDOW."
+630 STOP
+650 IF GF=1 THEN LET P=P+S*2
+660 IF GF=1 THEN LET R$="AAAHHHH."
+670 LET P=P-1
+680 LET RM=RM+1
+690 RETURN
+700 LET TY=INT (RND*3)+1
+710 IF TY=1 THEN LET W$="SKELETON"
+720 IF TY=2 THEN LET W$="GHOST"
+730 IF TY=3 THEN LET W$="HEADLESS AXEMAN"
+740 LET S=INT (RND*5)+FL+TY*2
+750 PRINT
+760 PRINT "AHEAD YOU SEE A ";W$
+770 LET GF=1
+780 RETURN
+800 LET R$="YOU FELL THROUGH A TRAP DOOR."
+810 LET RM=RM-5
+820 LET P=P+10
+830 RETURN
 ```
 
 </details>
@@ -1188,7 +1211,8 @@ A few details come straight from the book and are kept on purpose:
 - If you retreat from the first room, `RM` becomes -1 and is put back to 0 before the next lap.
 - Retreat from the first room of floor 1 and fall through a trap door, and `RM` is -1 for one lap. The screen then says `FLOOR -1`, `IN ROOM 5`. `INT` rounds down, so the ports use floor division, not truncation.
 - `INKEY$` reads one key without Enter. The ports ask for a line instead and look at its first letter, `G` or `R` in any case. Anything else asks again.
-- There is no ZX-81 conversion in the book. The listing is the book's standard BASIC for most home computers (`RND(1)`, `INKEY$`), so it needs small changes to run on a real ZX-81.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81, and it was run on the real ZX-81 ROM in the ZEsarUX emulator. The changes: one statement per line (no `:`); `RND(1)` became `RND` (`INT (RND*N)+1`); the `G$(3)` array and its `DIM` are gone, the three nasties are set with `IF` lines; the ZX-81 has no `!` or `'`, so `AAAHHHH!` and `TRAP DOOR!` end in a full stop and `IT'S` is `ITS`; the floor line is written `FL<>0 AND FL<>6` (same result); `RAND 0` seeds the random numbers; and the ending screens clear the screen first so the 22 rows never fill up.
 
 The C# and Java OOP versions split the same rules into `Explorer` (room and pulse), `Clock` (time), `Nasty` (the shock) and `TowerGame` (the loop). Pass a seed to replay a climb: `11` in C# and `1` in Java reach the treasure (checked with a test player that answers `G` or `R` depending on pulse and nasties).
 
