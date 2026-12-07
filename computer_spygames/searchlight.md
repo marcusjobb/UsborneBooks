@@ -79,63 +79,74 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 GOSUB 450
-20 LET A=1:LET G=0:LET S=0
-30 CLS
-40 LET X=0:LET Y=12:LET B$=A$(A)
-50 GOSUB 380
-60 LET F=0:LET N=0:LET NN=0:GOSUB 340
-70 LET L=0:LET C=0:LET TC=10:LET C1=0
-80 LET I$=INKEY$
-90 IF I$="N" THEN LET NN=N-1
-100 IF I$="M" THEN LET NN=N+1
-110 IF NN>19 THEN LET NN=19
-120 IF NN<0 THEN LET NN=0
-130 IF NN=19 AND F=0 THEN LET F=1
-140 IF NN=0 AND F=1 THEN LET F=2
-150 GOSUB 340
-160 IF N<>NN THEN LET S=S+1
-170 LET N=NN:LET G=G+1
-180 GOSUB 400
-190 IF MID$(A$(A),N+1,1)=" " AND L=1 THEN GOTO 240
-200 FOR T=1 TO 50:NEXT T
-210 IF F<2 THEN GOTO 80
-220 LET A=A+1:IF A=8 THEN LET A=7
-230 GOTO 30
-240 LET X=4:LET Y=1:LET B$="YOU HAVE BEEN SEEN"
-250 GOSUB 380:PRINT
-260 PRINT "YOU SCORED ";INT((A-1+S/G)*100)
-270 PRINT:PRINT "ANOTHER GO? (Y/N)"
-280 INPUT C$:IF C$="Y" THEN RUN
-290 PRINT "BYE.....":STOP
-300 LET Y=3:LET X=10:LET B$="*"
-310 GOSUB 380:RETURN
-320 LET X=10:LET Y=3:LET B$=" "
-330 GOSUB 380:RETURN
-340 LET X=N:LET Y=13:LET B$=" "
-350 GOSUB 380
-360 LET X=NN:LET B$="S"
-370 GOSUB 380:RETURN
-380 PRINT TAB(X,Y);B$
-390 RETURN
-400 IF L=1 THEN LET C=C+1
-410 IF C=TC THEN LET L=0:LET C=0:LET TC=INT(RND(1)*8+(12-A)):GOSUB 320
-420 IF L=0 THEN LET C1=C1+1
-430 IF C1=TC THEN LET L=1:LET C1=0:LET TC=INT(RND(1)*10+(8-A)):GOSUB 300
-440 RETURN
-450 DIM A$(7)
-460 FOR I=1 TO 7:READ A$(I):NEXT I
-470 RETURN
-480 DATA "== = = ==  == = = =="
-490 DATA "==  = ==  == =  == ="
-500 DATA "=  ==  = =  =   =  ="
-510 DATA "=  =  =   =   ==   ="
-520 DATA "=   =   = =   =    ="
-530 DATA "=    =  =    =   = ="
-540 DATA "=   =     =    =   ="
+10 GOSUB 800
+20 LET A=1
+30 LET G=0
+40 LET S=0
+50 CLS
+60 PRINT AT 12,0;A$(A)
+70 LET F=0
+80 LET N=0
+90 LET NN=0
+100 GOSUB 600
+110 LET L=0
+120 LET C=0
+130 LET TC=10
+140 LET C1=0
+150 LET I$=INKEY$
+160 IF I$="N" THEN LET NN=N-1
+170 IF I$="M" THEN LET NN=N+1
+180 IF NN>19 THEN LET NN=19
+190 IF NN<0 THEN LET NN=0
+200 IF NN=19 AND F=0 THEN LET F=1
+210 IF NN=0 AND F=1 THEN LET F=2
+220 GOSUB 600
+230 IF N<>NN THEN LET S=S+1
+240 LET N=NN
+250 LET G=G+1
+260 GOSUB 700
+270 IF L=1 AND A$(A,N+1)=" " THEN GOTO 400
+280 FOR T=1 TO 20
+290 NEXT T
+300 IF F<2 THEN GOTO 150
+310 LET A=A+1
+320 IF A=8 THEN LET A=7
+330 GOTO 50
+400 PRINT AT 1,4;"YOU HAVE BEEN SEEN"
+410 PRINT AT 5,4;"YOU SCORED ";INT ((A-1+S/G)*100)
+420 PRINT AT 7,4;"ANOTHER GO? (Y/N)"
+430 INPUT C$
+440 IF C$="Y" THEN RUN
+450 PRINT AT 9,4;"BYE....."
+460 STOP
+600 PRINT AT 13,N;" "
+610 PRINT AT 13,NN;"S"
+620 RETURN
+700 IF L=1 THEN LET C=C+1
+710 IF C<>TC THEN GOTO 750
+720 LET L=0
+730 LET C=0
+740 LET TC=INT (RND*8+(12-A))
+745 PRINT AT 3,10;" "
+750 IF L=0 THEN LET C1=C1+1
+760 IF C1<>TC THEN RETURN
+770 LET L=1
+780 LET C1=0
+790 LET TC=INT (RND*10+(8-A))
+795 PRINT AT 3,10;"*"
+797 RETURN
+800 DIM A$(7,20)
+810 LET A$(1)="== = = ==  == = = =="
+820 LET A$(2)="==  = ==  == =  == ="
+830 LET A$(3)="=  ==  = =  =   =  ="
+840 LET A$(4)="=  =  =   =   ==   ="
+850 LET A$(5)="=   =   = =   =    ="
+860 LET A$(6)="=    =  =    =   = ="
+870 LET A$(7)="=   =     =    =   ="
+880 RETURN
 ```
 
 </details>
@@ -1197,9 +1208,11 @@ int main() {
 
 You creep along a 20-step strip of enemy territory, ducking between the gaps in your cover while an enemy searchlight switches on and off on its own timer. Reach the far end and make it back to the start to clear a mission. If the light is on while you stand in a gap, it is over. Each cleared mission gives the searchlight shorter pauses and longer sweeps, and a new row of cover.
 
-The game ticks whether you press a key or not, and standing still counts as a tick where you did not move. That matters for the score, which is `(mission - 1 + moves / ticks) * 100`: the more of the time you keep moving, the higher it gets. The book waits for a key with `INKEY$`, so the modern versions read one character per tick from a line you type, and an empty line (just Enter) is a tick of waiting. Type `MMM` to take three steps right.
+The game ticks whether you press a key or not, and standing still counts as a tick where you did not move. That matters for the score, which is `(mission - 1 + moves / ticks) * 100`: the more of the time you keep moving, the higher it gets. The book (and the ZX-81 listing) reads the keyboard with `INKEY$` without waiting, so a tick passes whether you press a key or not. The modern versions read one character per tick from a line you type, and an empty line (just Enter) is a tick of waiting. Type `MMM` to take three steps right.
 
-The cover rows are the `DATA` lines at the end of the listing, each exactly 20 characters. A space is a gap where the light can see you.
+The cover rows are the seven 20-character strings at the end of the listing (`DATA` lines in the book, `LET A$(1)=...` in the ZX-81 version). A space is a gap where the light can see you.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC so that it runs on a real ZX-81: one statement per line (no `:`), `PRINT AT row,column;` instead of `TAB(x,y)`, `RND*n` instead of `RND(1)*n`, a two-dimensional string array `DIM A$(7,20)` with `A$(A,N+1)` instead of `DATA`/`READ` and `MID$`, `INT (` with a space, and the searchlight timer, drawing and game-over code split into short subroutines. The text after "YOU HAVE BEEN SEEN" is placed on fixed rows with `PRINT AT`, and the delay loop is shorter. It was run on the real ZX-81 ROM in the ZEsarUX emulator.
 
 ## Challenges
 
