@@ -68,49 +68,63 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
 10 LET SP=0.3
 20 CLS
 30 LET H=0
-40 LET K=0:LET S=0:LET L=1
-50 PRINT ">>> ROBOSPY <<<":PRINT
+40 LET K=0
+42 LET S=0
+44 LET L=1
+50 PRINT ">>> ROBOSPY <<<"
+55 PRINT
 60 PRINT "PRESS G TO GO"
 70 LET C$=INKEY$
 80 IF C$<>"G" THEN GOTO 70
-90 CLS:PRINT:PRINT
-100 IF K=5 THEN LET L=L+1:LET K=0
+90 CLS
+92 PRINT
+94 PRINT
+100 IF K<>5 THEN GOTO 110
+102 LET L=L+1
+104 LET K=0
 110 LET M$=""
 120 LET C$=""
 130 FOR T=1 TO L
-140 LET N=RND(1)
-150 IF N>=0.5 THEN PRINT "LEFT":LET M$=M$+"L"
-160 IF N<0.5 THEN PRINT "RIGHT":LET M$=M$+"R"
-170 NEXT T
-180 LET K=K+1
-190 FOR D=1 TO 200*L*SP
-200 LET C$=INKEY$
-210 NEXT D
-220 CLS:PRINT:PRINT
-230 LET E=0
-240 PRINT "WHAT WERE THE DIRECTIONS"
-250 FOR T=1 TO L
-260 PRINT "?";
-270 LET C$=INKEY$
-280 IF C$<>"R" AND C$<>"L" THEN GOTO 270
-290 PRINT C$
-300 IF C$<>MID$(M$,T,1) THEN LET E=1
-310 NEXT T
-320 IF E=0 THEN LET S=S+L
-330 IF S>=H THEN LET H=S
-340 IF E=1 THEN PRINT "YOU LOST HIM! SOME SPY!"
-350 PRINT "SCORE = ";S
-360 PRINT "HIGH SCORE = ";H
-370 IF E=1 THEN GOTO 40
-380 FOR D=1 TO 500*SP
-390 NEXT D
-400 GOTO 90
+140 LET N=RND
+150 IF N<0.5 THEN GOTO 180
+160 PRINT "LEFT"
+165 LET M$=M$+"L"
+170 GOTO 200
+180 PRINT "RIGHT"
+185 LET M$=M$+"R"
+200 NEXT T
+210 LET K=K+1
+220 FOR D=1 TO 200*L*SP
+230 LET C$=INKEY$
+240 NEXT D
+250 CLS
+252 PRINT
+254 PRINT
+260 LET E=0
+270 PRINT "WHAT WERE THE DIRECTIONS"
+280 FOR T=1 TO L
+290 PRINT "?";
+300 LET C$=INKEY$
+310 IF C$<>"R" AND C$<>"L" THEN GOTO 300
+320 PRINT C$
+330 IF INKEY$<>"" THEN GOTO 330
+340 IF C$<>M$(T) THEN LET E=1
+350 NEXT T
+360 IF E=0 THEN LET S=S+L
+370 IF S>=H THEN LET H=S
+380 IF E=1 THEN PRINT "YOU LOST HIM. SOME SPY."
+390 PRINT "SCORE = ";S
+400 PRINT "HIGH SCORE = ";H
+410 IF E=1 THEN GOTO 40
+420 FOR D=1 TO 500*SP
+430 NEXT D
+440 GOTO 90
 ```
 
 </details>
@@ -1115,7 +1129,9 @@ int main(int argc, char** argv) {
 
 The agent turns left or right a number of times, and you must watch and repeat his exact sequence of turns. The turns stay on screen for `200 * length * speed` loops, so a longer route gets more time, then the screen is cleared and you answer one turn at a time with L or R. Every five successful rounds the route grows by one turn. One wrong direction and you lose him, but your best run is kept as a high score for the rest of the session.
 
-The book's `INKEY$` reads one key without waiting. These versions read a line instead and use one letter at a time, so you can type `LRL` and press Enter, and any key other than L or R is ignored. All versions take an optional speed as the first argument (`0.3` by default, lower is faster), and the OOP versions take a seed first, so a game can be replayed.
+The book's `INKEY$` reads one key without waiting, and the ZX-81 listing still does. The other versions read a line instead and use one letter at a time, so you can type `LRL` and press Enter, and any key other than L or R is ignored. The other versions take an optional speed as the first argument (`0.3` by default, lower is faster), and the OOP versions take a seed first, so a game can be replayed.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC so that it runs on a real ZX-81, and it was run on the real ZX-81 ROM in the ZEsarUX emulator. The changes: one statement per line (no `:`), `RND(1)` became `RND`, `MID$(M$,T,1)` became `M$(T)`, the `IF ... THEN` with two statements became a jump, the `!` in the lost message became a full stop because the ZX-81 has no `!`, and a line was added that waits until the key is released so one key press is not counted twice.
 
 ## Challenges
 
