@@ -75,64 +75,92 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 DIM N(10):DIM N$(5)
-20 CLS
-30 GOSUB 510
-40 LET W$=""
-50 LET D=5
-60 LET G=0
-70 FOR I=1 TO 10:LET N(I)=0:NEXT I
-80 LET I=1
-90 GOSUB 430
-100 LET M=INT(RND(1)*99+1)
-110 PRINT:PRINT "WHERE WILL YOU PUT ";M
-120 PRINT:INPUT P$
-130 IF P$="D" AND G<D THEN LET G=G+1:GOTO 90
-140 IF P$="D" THEN PRINT "YOU CAN'T!":GOTO 120
-150 LET P=VAL(P$)
-160 IF P<1 OR P>10 THEN GOTO 120
-170 IF N(P)>0 THEN PRINT "ALREADY FULL":GOTO 120
-180 LET N(P)=M
-190 LET F=0
-200 FOR L=P TO 10
-210 IF N(L)<M AND N(L)<>0 THEN LET F=1
-220 NEXT L
-230 FOR L=1 TO P
-240 IF N(L)>M AND N(L)<>0 THEN LET F=1
-250 NEXT L
-260 IF F=1 THEN GOTO 360
-270 LET I=I+1:IF I<11 THEN GOTO 90
-280 LET D=D-1:IF D=0 THEN GOTO 330
-290 PRINT "WELL DONE, GO TO GRADE ";D
-300 PRINT:PRINT "YOU ARE NOW A ";N$(D)
-310 LET W$=""
-320 GOTO 400
-330 PRINT "TERRIFIC - YOU HAVE REACHED"
-340 PRINT "THE GRADE OF SUPER SPY"
-350 STOP
-360 PRINT "WRONG! NOT GOOD ENOUGH"
-370 PRINT:PRINT "YOU ARE STILL A ";
-380 PRINT N$(D)
-390 LET W$="STILL"
-400 PRINT:PRINT "DO YOU WANT TO TRY AGAIN? (Y/N)"
-410 INPUT A$:IF A$="Y" THEN GOTO 60
-420 STOP
-430 CLS
-440 PRINT:PRINT "YOU ARE ";W$;" A ";N$(D)
+10 DIM N(10)
+20 LET W$=""
+30 LET D=5
+40 GOSUB 800
+50 LET G=0
+60 FOR I=1 TO 10
+70 LET N(I)=0
+80 NEXT I
+90 LET I=1
+100 LET E$=""
+110 LET M=INT (RND*99)+1
+120 GOSUB 700
+130 PRINT
+140 PRINT "WHERE WILL YOU PUT ";M
+150 PRINT E$
+160 LET E$=""
+170 INPUT P$
+180 IF P$<>"D" THEN GOTO 220
+190 IF G>=D THEN GOTO 210
+200 LET G=G+1
+205 GOTO 110
+210 LET E$="YOU CANT"
+215 GOTO 120
+220 LET P=0
+230 IF P$="10" THEN LET P=10
+240 IF LEN P$<>1 THEN GOTO 270
+250 IF P$<"1" OR P$>"9" THEN GOTO 270
+260 LET P=CODE P$-28
+270 IF P>0 THEN GOTO 290
+280 GOTO 120
+290 IF N(P)=0 THEN GOTO 320
+300 LET E$="ALREADY FULL"
+310 GOTO 120
+320 LET N(P)=M
+330 LET F=0
+340 FOR L=P TO 10
+350 IF N(L)<M AND N(L)<>0 THEN LET F=1
+360 NEXT L
+370 FOR L=1 TO P
+380 IF N(L)>M AND N(L)<>0 THEN LET F=1
+390 NEXT L
+400 IF F=1 THEN GOTO 520
+410 LET I=I+1
+420 IF I<11 THEN GOTO 100
+430 LET D=D-1
+440 GOSUB 700
 450 PRINT
-460 FOR J=1 TO 10
-470 PRINT J;
-480 IF N(J)>0 THEN PRINT N(J);
-490 PRINT:NEXT J
-500 RETURN
-510 FOR I=1 TO 5:READ N$(I)
-520 NEXT I
-530 RETURN
-540 DATA "VIS","SPY","JUNIOR SPY"
-550 DATA "SPYING ASSISTANT","TRAINEE SPY"
+460 IF D=0 THEN GOTO 600
+470 GOSUB 800
+480 PRINT "WELL DONE, GO TO GRADE ";D
+490 PRINT
+500 PRINT "YOU ARE NOW A ";T$
+510 LET W$=""
+515 GOTO 560
+520 GOSUB 700
+530 PRINT
+540 PRINT "WRONG - NOT GOOD ENOUGH"
+545 PRINT
+550 PRINT "YOU ARE STILL A ";T$
+555 LET W$="STILL"
+560 PRINT
+570 PRINT "DO YOU WANT TO TRY AGAIN? (Y/N)"
+580 INPUT A$
+585 IF A$="Y" THEN GOTO 50
+590 STOP
+600 PRINT "TERRIFIC - YOU HAVE REACHED"
+610 PRINT "THE GRADE OF SUPER SPY"
+620 STOP
+700 CLS
+710 PRINT "YOU ARE ";W$;" A ";T$
+720 PRINT
+730 FOR J=1 TO 10
+740 PRINT J;" ";
+750 IF N(J)>0 THEN PRINT N(J);
+760 PRINT
+770 NEXT J
+780 RETURN
+800 IF D=5 THEN LET T$="TRAINEE SPY"
+810 IF D=4 THEN LET T$="SPYING ASSISTANT"
+820 IF D=3 THEN LET T$="JUNIOR SPY"
+830 IF D=2 THEN LET T$="SPY"
+840 IF D=1 THEN LET T$="VIS"
+850 RETURN
 ```
 
 </details>
@@ -1075,6 +1103,8 @@ int main() {
 ## Explanation
 
 Numbers between 1 and 99 arrive one at a time, and you must slot each into one of ten positions so the whole row ends up sorted from lowest to highest. Get greedy or careless and a later number won't fit anywhere without breaking the order — you can discard a limited number of bad draws (equal to your current grade) to survive, but run out of options and the test ends. Pass ten in a row and you're promoted; reach grade 0 and you've earned the Super Spy Award.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81 and was run on the real ZX-81 ROM in the ZEsarUX emulator. The real changes: no `:` (one statement per line), `RND` without argument (`INT (RND*99)+1`), no `DATA`/`READ`/`DIM N$(5)` (the grade titles are set by `IF` lines in a subroutine and kept in one string `T$`), the position is read as a string and checked by hand so a wrong key cannot crash `VAL`, the screen is redrawn after every answer instead of scrolling, `YOU CAN'T!` is `YOU CANT` and `WRONG!` is `WRONG -` because the ZX-81 has no `'` or `!`, and the list now shows a space between position and number.
 
 ## Challenges
 
