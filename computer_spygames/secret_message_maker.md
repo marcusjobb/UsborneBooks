@@ -64,58 +64,78 @@ flowchart TD
 
 <details>
 <summary>ZX-81 BASIC</summary>
-<!-- matches pdf -->
+<!-- zx81 ok -->
 
 ```basic
-10 CLS:PRINT:PRINT "SECRET MESSAGE MAKER"
-20 PRINT "=============="
-30 PRINT:PRINT "DO YOU WANT TO:"
+10 CLS
+20 PRINT "SECRET MESSAGE MAKER"
+30 PRINT "===================="
 40 PRINT
-50 PRINT "   1. CODE A MESSAGE"
-60 PRINT "OR 2. DECODE A MESSAGE"
-70 PRINT:PRINT
-80 PRINT "ENTER NUMBER":INPUT A
-90 IF A=1 THEN GOSUB 120
-100 IF A=2 THEN GOSUB 210
-110 GOTO 30
-120 LET C$="CODED":GOSUB 400
-130 LET X=INT(RND(1)*25+1)
-140 LET M$="F"+M$
-150 GOSUB 310:GOSUB 420
-160 LET M$=CHR$(X+64)+M$
-170 IF LEN(M$)/2=INT(LEN(M$)/2) THEN GOSUB 450
-180 PRINT "THE CODED MESSAGE IS:"
-190 PRINT M$
-200 RETURN
-210 LET C$="DECODED":GOSUB 400
-220 IF LEN(M$)/2=INT(LEN(M$)/2) THEN GOSUB 450
-230 LET K$=LEFT$(M$,1)
-240 LET M$=RIGHT$(M$,LEN(M$)-1)
-250 LET X=ASC(K$)-64
-260 LET X=-X:GOSUB 420
-270 GOSUB 310:M$=RIGHT$(M$,LEN(M$)-1)
-280 PRINT "THE DECODED MESSAGE IS:"
+50 PRINT "DO YOU WANT TO:"
+60 PRINT
+70 PRINT "   1. CODE A MESSAGE"
+80 PRINT "OR 2. DECODE A MESSAGE"
+90 PRINT
+100 PRINT "ENTER NUMBER"
+110 INPUT A
+120 CLS
+130 IF A=1 THEN GOSUB 200
+140 IF A=2 THEN GOSUB 300
+150 PRINT
+160 PRINT "PRESS ANY KEY"
+170 PAUSE 40000
+180 CLS
+190 GOTO 10
+200 LET C$="CODED"
+210 GOSUB 500
+220 LET X=INT (RND*25)+1
+230 LET M$="F"+M$
+240 GOSUB 600
+250 GOSUB 700
+260 LET M$=CHR$ (X+37)+M$
+270 IF LEN M$/2=INT (LEN M$/2) THEN GOSUB 800
+280 PRINT "THE CODED MESSAGE IS:"
 290 PRINT M$
-300 RETURN
-310 LET N$=""
-320 FOR I=1 TO LEN(M$)
-330 LET Q$=MID$(M$,I,1):LET N=ASC(Q$)
-340 IF N=32 THEN GOTO 380
-350 LET N=N+X
-360 IF N>90 THEN LET N=N-26
-370 IF N<65 THEN LET N=N+26
-380 LET N$=N$+CHR$(N):NEXT I
-390 LET M$=N$:RETURN
-400 PRINT "WHAT IS THE MESSAGE TO BE ";C$
-410 INPUT M$:RETURN
-420 LET N$="":FOR I=LEN(M$) TO 1 STEP -1
-430 LET N$=N$+MID$(M$,I,1):NEXT I
-440 LET M$=N$:RETURN
-450 LET N$="":LET L=LEN(M$)
-460 FOR I=1 TO LEN(M$)-1 STEP 2
-470 LET N$=N$+MID$(M$,I+1,1)
-480 LET N$=N$+MID$(M$,I,1)
-490 NEXT I:LET M$=N$:RETURN
+295 RETURN
+300 LET C$="DECODED"
+310 GOSUB 500
+320 IF LEN M$/2=INT (LEN M$/2) THEN GOSUB 800
+330 LET K$=M$(1)
+340 LET M$=M$(2 TO )
+350 LET X=-(CODE K$-37)
+360 GOSUB 700
+370 GOSUB 600
+380 LET M$=M$(2 TO )
+390 PRINT "THE DECODED MESSAGE IS:"
+400 PRINT M$
+410 RETURN
+500 PRINT "WHAT IS THE MESSAGE TO BE ";C$;"?"
+510 INPUT M$
+520 RETURN
+600 LET N$=""
+610 FOR I=1 TO LEN M$
+620 LET N=CODE M$(I)
+630 IF N=0 THEN GOTO 670
+640 LET N=N+X
+650 IF N>63 THEN LET N=N-26
+660 IF N<38 THEN LET N=N+26
+670 LET N$=N$+CHR$ N
+680 NEXT I
+690 LET M$=N$
+695 RETURN
+700 LET N$=""
+710 FOR I=LEN M$ TO 1 STEP -1
+720 LET N$=N$+M$(I)
+730 NEXT I
+740 LET M$=N$
+750 RETURN
+800 LET N$=""
+810 FOR I=1 TO LEN M$-1 STEP 2
+820 LET N$=N$+M$(I+1)
+830 LET N$=N$+M$(I)
+840 NEXT I
+850 LET M$=N$
+860 RETURN
 ```
 
 </details>
@@ -966,6 +986,8 @@ int main() {
 Your message gets a dummy letter tacked on the front, every letter is shifted along the alphabet by a random amount, the whole thing is reversed, and a key letter recording the shift is prepended — with one more twist for even-length results: adjacent letter pairs get swapped. Send the coded text to a friend running the same program, and choosing "Decode" walks all of those steps back in reverse to recover your original words.
 
 The cipher only works on capital letters and spaces, just like on the original computers. The modern versions turn your message into capitals before coding it. Digits and punctuation are shifted too, but they don't come back the same when decoded, so leave them out.
+
+The ZX-81 BASIC listing is converted by hand from the book's standard BASIC for a real ZX-81 and was run on the real ZX-81 ROM in the ZEsarUX emulator. The changes: `RND(1)` became `INT (RND*25)+1`, `LEFT$`, `RIGHT$` and `MID$` became slices such as `M$(2 TO )` and `M$(I)`, `ASC` and `CHR$` use the ZX-81 character set (`A` is code 38, space is 0, so the key letter is `CHR$ (X+37)` and the wrap-around tests are 63 and 38), and every statement has its own line. The ZX-81 cannot scroll a full screen, so the program now clears the screen before the menu and waits for a key (`PAUSE 40000`) after each result.
 
 You can check that your program works with the coded messages in the book's speech bubbles. `DYDQ GMCNT QFRATQ ENS NTJ NNEK` decodes to `LOOK OUT FOR BUGS ROUND HERE`.
 
